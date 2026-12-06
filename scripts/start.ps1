@@ -1,4 +1,5 @@
 # Запуск всего стенда: PostgreSQL + FastAPI + веб-клиент.
+# При первом запуске bootstrap.ps1 сам создаёт окружение и скачивает PostgreSQL.
 # Использование: powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1 [-Mode both|mock|real]
 param(
     [ValidateSet('both', 'mock', 'real')]
@@ -38,15 +39,14 @@ foreach ($port in 8000, 5173, 5174) {
     }
 }
 
-Write-Host '== PostgreSQL ==' -ForegroundColor Cyan
-& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Backend 'scripts\dev-db.ps1') start
-if ($LASTEXITCODE -ne 0) { throw 'Не удалось запустить PostgreSQL.' }
+Write-Host '== Подготовка окружения ==' -ForegroundColor Cyan
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'bootstrap.ps1')
+if ($LASTEXITCODE -ne 0) { throw 'Подготовка окружения завершилась ошибкой.' }
 
 $started = [ordered]@{ startedAt = (Get-Date).ToString('s'); mode = $Mode; api = $null; webMock = $null; webReal = $null }
 
 Write-Host '== API ==' -ForegroundColor Cyan
 $python = Join-Path $Backend '.venv\Scripts\python.exe'
-if (-not (Test-Path $python)) { throw "Не найден $python. Создайте venv по docs/LOCAL-WINDOWS.md." }
 $api = Start-Process -FilePath $python `
     -ArgumentList '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8000', '--no-access-log' `
     -WorkingDirectory $Backend `

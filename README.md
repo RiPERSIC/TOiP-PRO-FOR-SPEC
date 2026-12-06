@@ -8,16 +8,20 @@ toir-prof\
   web\                 React + Vite, mock- и real-режимы
   database\            полный дамп, схема, данные, исходные SQL-файлы
   runtime\postgres\    портативный PostgreSQL 17.6 и кластер с демо-данными
-  scripts\             start.ps1, stop.ps1, status.ps1
+  scripts\             bootstrap.ps1, start.ps1, stop.ps1, status.ps1
+  start.cmd            запуск двойным щелчком
+  stop.cmd             остановка двойным щелчком
 ```
 
 ## Быстрый запуск
 
-Из корня `toir-prof`:
+Из корня проекта двойным щелчком по `start.cmd` или командой:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
+.\start.cmd
 ```
+
+При первом запуске скрипт сам создаёт `.env`, Python venv, устанавливает зависимости, скачивает портативный PostgreSQL 17.6 (~314 МБ) и загружает демо-данные. Это занимает несколько минут и требует интернет. Повторные запуски используют уже готовое окружение.
 
 Скрипт запускает PostgreSQL на `127.0.0.1:55432`, API на `127.0.0.1:8000` и два веб-клиента:
 
@@ -39,7 +43,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 
 ```powershell
 .\scripts\status.ps1
-.\scripts\stop.ps1
+.\stop.cmd
 ```
 
 Логи API и веб-клиентов: `toir-prof-backend\.local\*.log`.

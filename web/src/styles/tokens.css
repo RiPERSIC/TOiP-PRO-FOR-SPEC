@@ -1,0 +1,94 @@
+/* ============================================================
+   ТОиР-Проф · Дизайн-токены
+   Мир: цеховая документация и пульт диспетчера.
+   Тёплая бумага, графитные чернила, чертёжный синий.
+   ============================================================ */
+
+:root {
+  /* Поверхности и текст: тёплая нейтральная шкала */
+  --bg: #f0ede4;
+  --surface: #fffdf7;
+  --surface-2: #f7f3e9;
+  --surface-3: #ece6d9;
+  --border: #d9d3c4;
+  --border-strong: #bfb7a6;
+
+  --text: #191813;
+  --text-muted: #575146;
+  --text-faint: #857d6e;
+
+  /* Чертёжный синий */
+  --primary: #1b4a72;
+  --primary-strong: #103a5b;
+  --primary-soft: #e5ecf2;
+  --primary-contrast: #fffdf7;
+
+  /* Семантика */
+  --success: #2c6642;
+  --success-soft: #e5eee6;
+  --warning: #925600;
+  --warning-soft: #f5e8d3;
+  --danger: #9c3128;
+  --danger-soft: #f5e2df;
+  --info: #216476;
+  --info-soft: #e1edef;
+
+  /* Статусы оборудования */
+  --st-active: var(--success);
+  --st-repair: var(--warning);
+  --st-idle: #ae6400;
+  --st-decommissioned: #6c675e;
+
+  /* Статусы заявок */
+  --wo-created: #216476;
+  --wo-assigned: #655284;
+  --wo-in_progress: #1b4a72;
+  --wo-awaiting: #925600;
+  --wo-completed: #2c6642;
+  --wo-closed: #4a473f;
+  --wo-canceled: #9d978a;
+
+  /* Приоритеты */
+  --pr-low: #2c6642;
+  --pr-medium: #925600;
+  --pr-high: #a84d19;
+  --pr-critical: #9c3128;
+
+  /* Геометрия: точная, почти типографская */
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
+
+  --shadow-1: 0 1px 1px rgba(48, 42, 32, 0.04);
+  --shadow-2: 0 5px 16px rgba(48, 42, 32, 0.07);
+  --shadow-3: 0 16px 42px rgba(48, 42, 32, 0.13);
+
+  /* Типографика */
+  --font: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'IBM Plex Serif', 'Georgia', 'Times New Roman', serif;
+  --font-mono: 'IBM Plex Mono', 'Consolas', 'SF Mono', monospace;
+
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-2xl: 30px;
+  --fs-3xl: 40px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+
+  --sidebar-w: 248px;
+  --sidebar-w-collapsed: 68px;
+  --topbar-h: 60px;
+
+  --transition: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  --focus-ring: 0 0 0 3px rgba(27, 74, 114, 0.22);
+}

@@ -1,0 +1,87 @@
+.server-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.server-pager__info {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.server-pager__controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.server-pager__size {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.server-pager__size .ui-select {
+  width: 76px;
+}
+
+.server-pager__size .ui-select__control {
+  height: 30px;
+  padding: 0 26px 0 8px;
+  font-size: var(--fs-sm);
+}
+
+.server-pager__size .ui-select__chevron {
+  right: 6px;
+}
+
+.server-pager__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition), border-color var(--transition);
+}
+
+.server-pager__btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.server-pager__btn.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-contrast);
+}
+
+.server-pager__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .server-pager {
+    align-items: flex-start;
+  }
+
+  .server-pager__info {
+    width: 100%;
+  }
+}

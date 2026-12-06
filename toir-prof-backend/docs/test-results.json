@@ -1,0 +1,18 @@
+{
+  "tests": 49,
+  "failures": 0,
+  "errors": 0,
+  "seconds": 24.926,
+  "date": "2026-12-06",
+  "database": "PostgreSQL 17.12",
+  "python": "3.14.7",
+  "load_smoke": {
+    "equipment_rows": 10000,
+    "distinct_users": 100,
+    "concurrent_requests": 100,
+    "http_200": 100,
+    "wall_seconds": 0.73,
+    "median_ms": 501.91,
+    "p95_ms": 595.85
+  }
+}

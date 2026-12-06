@@ -1,0 +1,8 @@
+.ui-priority-badge--critical {
+  text-transform: none;
+  font-weight: 500;
+}
+
+.ui-priority-badge--high {
+  font-weight: 500;
+}

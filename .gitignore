@@ -1,0 +1,35 @@
+# Секреты и локальные настройки
+.env
+.env.local
+*.local
+
+# Виртуальные окружения и зависимости
+.venv/
+**/.venv/
+node_modules/
+**/node_modules/
+
+# Локальные данные PostgreSQL: бинарники и живой кластер (около 1 ГБ).
+# Переносимая копия БД лежит в database/ и коммитится.
+runtime/
+
+# Логи, кеши и результаты сборки
+.local/
+**/.local/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
+*.pyc
+*.log
+coverage/
+**/coverage/
+dist/
+**/dist/
+test-results.xml
+
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

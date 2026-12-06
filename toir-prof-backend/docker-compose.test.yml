@@ -1,0 +1,27 @@
+# Separate, disposable test database. Does not connect to the normal service's volume.
+services:
+  test-db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: toir
+      POSTGRES_PASSWORD: toir-test
+      POSTGRES_DB: toir_test
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U toir -d toir_test"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    environment:
+      TEST_DATABASE_URL: postgresql://toir:toir-test@test-db:5432/toir_test
+      JWT_SECRET: test-only-secret-at-least-thirty-two-characters
+    depends_on:
+      test-db:
+        condition: service_healthy

@@ -1,0 +1,7 @@
+.ui-status-badge__dot {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 1px;
+  background: currentColor;
+}

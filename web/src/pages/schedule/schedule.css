@@ -1,0 +1,638 @@
+/* ============================================================
+   График ТО · календарь, фильтры, таблица, форма
+   ============================================================ */
+
+.page-schedule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+.page-schedule .page-head { margin-bottom: 0; }
+
+/* ---------- Карточка календаря ---------- */
+
+.page-schedule__calendar-card {
+  padding: var(--sp-4) var(--sp-5) var(--sp-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+.page-schedule-calendar__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-4);
+}
+
+.page-schedule-calendar__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.page-schedule-calendar__eyebrow {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.page-schedule-calendar__month {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+}
+
+.page-schedule-calendar__count {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.page-schedule-calendar__nav {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: none;
+}
+
+.page-schedule-calendar__weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.page-schedule-calendar__weekday {
+  padding: 4px 0;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.page-schedule-calendar__grid,
+.page-schedule-calendar__skeleton {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.page-schedule-calendar__day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
+
+.page-schedule-calendar__day:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+.page-schedule-calendar__day.is-weekend {
+  background: var(--surface-2);
+}
+
+.page-schedule-calendar__day.is-weekend:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.page-schedule-calendar__day.is-outside {
+  opacity: 0.35;
+  background: var(--surface-2);
+  cursor: default;
+}
+
+.page-schedule-calendar__day.is-today {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.page-schedule-calendar__day.is-selected {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.page-schedule-calendar__day-num {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.page-schedule-calendar__day.is-weekend .page-schedule-calendar__day-num {
+  color: var(--text-muted);
+}
+
+.page-schedule-calendar__day.is-today .page-schedule-calendar__day-num,
+.page-schedule-calendar__day.is-selected .page-schedule-calendar__day-num {
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.page-schedule-calendar__markers {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  min-height: 8px;
+}
+
+.page-schedule-calendar__dot {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--text-faint);
+}
+
+.page-schedule-calendar__dot.is-planned { background: var(--wo-created); }
+.page-schedule-calendar__dot.is-assigned { background: var(--warning); }
+.page-schedule-calendar__dot.is-in_progress { background: var(--primary); }
+.page-schedule-calendar__dot.is-done { background: var(--success); }
+.page-schedule-calendar__dot.is-overdue { background: var(--danger); }
+.page-schedule-calendar__dot.is-canceled { background: var(--wo-canceled); }
+
+.page-schedule-calendar__more {
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.page-schedule-calendar__error {
+  margin: var(--sp-2) 0;
+}
+
+.page-schedule__legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
+}
+
+.page-schedule__legend-title {
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.page-schedule__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.page-schedule__legend-item .page-schedule-calendar__dot {
+  width: 8px;
+  height: 8px;
+}
+
+/* ---------- Блок таблицы ---------- */
+
+.page-schedule__table-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.page-schedule__table-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.page-schedule__table-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.008em;
+}
+
+.page-schedule__table-subtitle {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.page-schedule__day-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.page-schedule__day-chip:hover {
+  background: color-mix(in srgb, var(--primary) 16%, var(--surface));
+}
+
+/* ---------- Фильтры ---------- */
+
+.page-schedule__filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+.page-schedule__filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 160px;
+  min-width: 150px;
+}
+
+.page-schedule__filter-field--search {
+  flex: 1.5 1 240px;
+  min-width: 220px;
+}
+
+.page-schedule__filter-field--dates {
+  flex: 1.4 1 250px;
+  min-width: 250px;
+}
+
+.page-schedule__filter-label {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.page-schedule__search {
+  position: relative;
+  display: block;
+}
+
+.page-schedule__search-icon {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  display: inline-flex;
+  transform: translateY(-50%);
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
+.page-schedule__search-input {
+  padding-left: 34px;
+}
+
+.page-schedule__dates {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.page-schedule__dates .ui-input {
+  flex: 1 1 112px;
+  min-width: 112px;
+  padding: 0 8px;
+  font-size: var(--fs-sm);
+}
+
+.page-schedule__date-sep {
+  color: var(--text-faint);
+}
+
+.page-schedule__reset {
+  margin-left: auto;
+}
+
+/* ---------- Ячейки таблицы ---------- */
+
+.page-schedule__equipment {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.page-schedule__equipment-name {
+  color: var(--text);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.page-schedule__equipment-meta {
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+}
+
+.page-schedule__type {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.page-schedule__type-name {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+
+.page-schedule__date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.page-schedule__date.is-overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.page-schedule__date.is-soon {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.page-schedule__muted {
+  color: var(--text-faint);
+}
+
+.page-schedule__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.page-schedule__icon-btn {
+  width: 30px;
+  padding: 0;
+}
+
+.page-schedule__confirm-hint {
+  margin-top: var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* ---------- Выбор оборудования с поиском ---------- */
+
+.page-schedule-picker {
+  position: relative;
+  width: 100%;
+}
+
+.page-schedule-picker__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.page-schedule-picker__trigger:hover {
+  border-color: var(--text-faint);
+}
+
+.page-schedule-picker__trigger.is-open,
+.page-schedule-picker__trigger:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+
+.page-schedule-picker__trigger.is-invalid {
+  border-color: var(--danger);
+}
+
+.page-schedule-picker__value {
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-schedule-picker__placeholder {
+  color: var(--text-faint);
+}
+
+.page-schedule-picker__chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-faint);
+}
+
+.page-schedule-picker__popover {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  padding: var(--sp-2);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-3);
+}
+
+.page-schedule-picker__search {
+  position: relative;
+  margin-bottom: 6px;
+}
+
+.page-schedule-picker__search-icon {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  display: inline-flex;
+  transform: translateY(-50%);
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
+.page-schedule-picker__search-input {
+  height: 34px;
+  padding-left: 32px;
+  font-size: var(--fs-sm);
+}
+
+.page-schedule-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.page-schedule-picker__option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.page-schedule-picker__option:hover,
+.page-schedule-picker__option.is-selected {
+  background: var(--primary-soft);
+}
+
+.page-schedule-picker__option-name {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+.page-schedule-picker__option-meta {
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+}
+
+.page-schedule-picker__empty {
+  padding: var(--sp-3);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+/* ---------- Форма записи ---------- */
+
+.page-schedule-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.page-schedule-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
+
+.page-schedule-form__error {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger) 32%, var(--surface));
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+
+/* ---------- Адаптивность ---------- */
+
+@media (max-width: 1100px) {
+  .page-schedule__filter-field--search {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 900px) {
+  .page-schedule__calendar-card {
+    padding: var(--sp-4);
+  }
+}
+
+@media (max-width: 640px) {
+  .page-schedule {
+    gap: var(--sp-4);
+  }
+
+  .page-schedule-calendar__month {
+    font-size: var(--fs-lg);
+  }
+
+  .page-schedule-calendar__day {
+    min-height: 56px;
+    gap: 4px;
+    padding: 5px;
+  }
+
+  .page-schedule-calendar__markers {
+    gap: 3px;
+  }
+
+  .page-schedule-calendar__dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .page-schedule__filters {
+    padding: var(--sp-3);
+  }
+
+  .page-schedule__filter-field,
+  .page-schedule__filter-field--search {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .page-schedule__reset {
+    margin-left: 0;
+  }
+
+  .page-schedule__actions {
+    align-items: center;
+  }
+
+  .page-schedule-form__grid {
+    grid-template-columns: 1fr;
+  }
+}

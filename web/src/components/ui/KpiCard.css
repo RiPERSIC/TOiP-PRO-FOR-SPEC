@@ -1,0 +1,84 @@
+.ui-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 20px var(--sp-5);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+.ui-kpi--clickable {
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.ui-kpi--clickable:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+.ui-kpi__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.ui-kpi__title {
+  color: var(--text-muted);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-kpi__value {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  /* Сохраняет высоту карточки, пока значение заменено скелетоном. */
+  min-height: 1em;
+}
+
+.ui-kpi--danger .ui-kpi__subtitle { color: var(--danger); }
+
+.ui-kpi__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  min-height: 18px;
+}
+
+.ui-kpi__trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.ui-kpi__trend--success { color: var(--success); }
+.ui-kpi__trend--warning { color: var(--warning); }
+.ui-kpi__trend--danger { color: var(--danger); }
+.ui-kpi__trend--flat { color: var(--text-faint); }
+
+.ui-kpi__subtitle {
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+}
+
+@media (max-width: 640px) {
+  .ui-kpi { padding: var(--sp-4); }
+  .ui-kpi__value { font-size: 28px; }
+}

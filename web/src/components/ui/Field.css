@@ -1,0 +1,32 @@
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ui-field__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ui-field__required {
+  color: var(--danger);
+}
+
+.ui-field__hint {
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+}
+
+.ui-field__error {
+  color: var(--danger);
+  font-size: var(--fs-xs);
+}

@@ -1,0 +1,10 @@
+.ui-confirm__message {
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.ui-confirm__message strong {
+  color: var(--text);
+}

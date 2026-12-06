@@ -1,0 +1,20 @@
+.ui-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 2px;
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
+  font-family: var(--font-mono);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+.ui-avatar--sm { width: 28px; height: 28px; font-size: 10px; }
+.ui-avatar--md { width: 36px; height: 36px; font-size: 12px; }
+.ui-avatar--lg { width: 48px; height: 48px; font-size: 15px; }
+.ui-avatar--custom { font-size: 13px; }

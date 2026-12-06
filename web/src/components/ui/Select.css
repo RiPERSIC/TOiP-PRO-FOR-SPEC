@@ -1,0 +1,44 @@
+.ui-select {
+  position: relative;
+  display: inline-flex;
+  width: 100%;
+}
+
+.ui-select__control {
+  width: 100%;
+  height: 38px;
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  appearance: none;
+  cursor: pointer;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.ui-select__control:hover:not(:disabled) { border-color: var(--text-faint); background: #fffefa; }
+
+.ui-select__control:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+
+.ui-select--invalid .ui-select__control { border-color: var(--danger); }
+
+.ui-select__control:disabled {
+  background: var(--surface-3);
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+
+.ui-select__chevron {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  display: inline-flex;
+  transform: translateY(-50%);
+  color: var(--text-faint);
+  pointer-events: none;
+}

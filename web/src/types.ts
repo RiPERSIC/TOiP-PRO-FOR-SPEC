@@ -183,6 +183,7 @@ export interface WorkOrderStatusEvent {
 
 export interface Brigade {
   id: string;                  // BR-1
+  leaderId?: string | null;
   code: string;                // Бригада №1
   name: string;
   specialization: string;      // Механики-ремонтники

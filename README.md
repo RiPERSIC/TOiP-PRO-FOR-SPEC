@@ -1,114 +1,31 @@
-# ТОиР-Проф — учебный стенд
+# ТОиР-Проф
 
-Один самодостаточный каталог: исходники, портативный PostgreSQL с демо-данными, дампы и скрипты запуска. Docker и права администратора не нужны.
+Единая система: сайт, Android-приложение бригады, Windows-приложение мастера на Rust и общий FastAPI/PostgreSQL API. Рабочие клиенты используют реальные серверные данные; оформление согласовано со стилем сайта.
 
-```text
-toir-prof\
-  toir-prof-backend\   FastAPI, SQL-схема, тесты, .venv, .env
-  web\                 React + Vite, mock- и real-режимы
-  database\            полный дамп, схема, данные, исходные SQL-файлы
-  runtime\postgres\    портативный PostgreSQL 17.6 и кластер с демо-данными
-  scripts\             bootstrap.ps1, start.ps1, stop.ps1, status.ps1
-  start.cmd            запуск двойным щелчком
-  stop.cmd             остановка двойным щелчком
-```
+**Полное руководство: [РУКОВОДСТВО.md](РУКОВОДСТВО.md)**
 
 ## Быстрый запуск
 
-Из корня проекта двойным щелчком по `start.cmd` или командой:
+1. Запустите setup.cmd — создаются отдельная рабочая база, схема и администратор. Данные организаций и заявки автоматически не заполняются.
+2. Откройте runtime/first-login.txt для первого входа. Этот файл и runtime/.env не входят в Git.
+3. Запустите start.cmd и откройте http://localhost:5173. API: http://127.0.0.1:8000/api/v1.
+4. В Windows-клиенте войдите администратором, создайте цех, бригаду, сотрудников и оборудование. Назначьте бригадира.
+5. Android подключается к тому же API. Для телефона используйте start.cmd -ApiHost 0.0.0.0 и LAN-IP компьютера; для эмулятора — http://10.0.2.2:8000/api/v1.
 
-```powershell
-.\start.cmd
-```
+status.cmd — состояние, stop.cmd — остановка, backup.cmd — резервная копия базы. Скрипты управляют только процессами и кластером этой установки.
 
-При первом запуске скрипт сам создаёт `.env`, Python venv, устанавливает зависимости, скачивает портативный PostgreSQL 17.6 (~314 МБ) и загружает демо-данные. Это занимает несколько минут и требует интернет. Повторные запуски используют уже готовое окружение.
+## Структура
 
-Скрипт запускает PostgreSQL на `127.0.0.1:55432`, API на `127.0.0.1:8000` и два веб-клиента:
+- android/ — Kotlin/XML клиент бригады, фото и очередь реальных операций.
+- windows/ — Rust/egui клиент мастера, справочники, заявки, приёмка и отчёты.
+- web/ — React/Vite сайт; production-сборка обслуживается web/serve.mjs без npm-зависимостей.
+- toir-prof-backend/ — API, роли, миграции, загрузка фото и документы.
+- database/ — SQL и исходные архивы базы.
+- scripts/ — настройка, запуск, остановка, резервное копирование.
+- artifacts/ — готовые APK и EXE в локальной поставке; бинарники не коммитятся.
 
-| Адрес | Режим | Данные |
-|---|---|---|
-| http://localhost:5173 | mock | встроенный mock-бэкенд, сеть не нужна |
-| http://localhost:5174 | real | FastAPI + PostgreSQL |
+Из Git потребуются Python 3.13+, PostgreSQL 17+ и Node.js LTS с npm для сборки сайта. Android собирается через Android Studio либо android/build-prototype.ps1 (JDK25, SDK37). Windows: cargo build --release --locked, Rust stable/edition2024. В локальной папке TOIR-PRO на рабочем столе уже положены APK, EXE, собранный сайт и компоненты запуска.
 
-Демо-вход в обоих режимах: `admin@toir-prof.ru` / `toir2027`.
+Новые таблицы фото/документов и руководитель бригады добавляются миграцией002. Старые данные не удаляются. Мастер принимает завершённую Android-заявку через общий API; фотографии сохраняются в PostgreSQL. Сессии клиентов используют реальные серверные access/refresh tokens.
 
-Только один режим:
-
-```powershell
-.\scripts\start.ps1 -Mode mock   # только 5173
-.\scripts\start.ps1 -Mode real   # только 5174
-```
-
-Состояние и остановка:
-
-```powershell
-.\scripts\status.ps1
-.\stop.cmd
-```
-
-Логи API и веб-клиентов: `toir-prof-backend\.local\*.log`.
-
-## Git
-
-Репозиторий: https://github.com/RiPERSIC/TOiP-PRO-FOR-SPEC
-
-```powershell
-git clone https://github.com/RiPERSIC/TOiP-PRO-FOR-SPEC.git
-cd TOiP-PRO-FOR-SPEC
-```
-
-В git входят исходники, документация, дампы `database\` и артефакты проверки печати. Каталог `runtime\` (бинарники PostgreSQL и живой кластер, около 1 ГБ) исключён через `.gitignore`; после клонирования базу нужно восстановить из `database\` по инструкции `database\README.md`.
-
-## База данных
-
-`runtime\postgres\pgdata` — уже инициализированный кластер с рабочими демо-данными (`toir`) и тестовой базой (`toir_test`). PostgreSQL запускается как обычный процесс, не как служба.
-
-`database` содержит переносимые копии:
-
-- `toir_full.sql` — полный дамп схемы и данных;
-- `toir.dump` — архив для `pg_restore`;
-- `toir_schema.sql`, `toir_data.sql` — раздельно схема и данные;
-- `sql\` — исходные `schema.sql`, `seed.sql`, `functions.sql`, `triggers.sql`, `procedures.sql`;
-- `row-counts.csv` — контрольные количества строк.
-
-Восстановление и перенос описаны в `database\README.md`.
-
-## Проверки
-
-Бэкенд (нужна запущенная PostgreSQL):
-
-```powershell
-cd toir-prof-backend
-$env:TEST_DATABASE_URL = 'postgresql://toir:toir-local@127.0.0.1:55432/toir_test'
-.\.venv\Scripts\python.exe -m pytest --tb=short
-```
-
-Ожидается `52 passed, 1 warning` (предупреждение Starlette про `httpx`).
-
-Веб-клиент:
-
-```powershell
-cd web
-npm.cmd test
-npm.cmd run typecheck
-npm.cmd run build
-```
-
-Ожидается `72 passed` в 12 файлах, затем успешные typecheck и production build.
-
-## Документация
-
-- `toir-prof-backend\README.md` — API, роли, бизнес-правила.
-- `toir-prof-backend\docs\LOCAL-WINDOWS.md` — запуск без Docker.
-- `toir-prof-backend\docs\DATABASE.md` — схема и ограничения БД.
-- `toir-prof-backend\docs\VERIFICATION.md` — результаты проверки.
-- `web\README.md` — веб-клиент, mock/real, печать и экспорт.
-- `web\print-check\README.md` — готовые PDF и постраничные скриншоты печати.
-
-## Ограничения
-
-- Бригады по API-контракту доступны только для чтения (`GET /brigades`); CRUD не добавлялся.
-- `POST /users` на бэкенде есть, но UI администратора управляет ролью и активностью без отдельной формы создания.
-- Обновление данных в web — polling (60 с на дашборде); WebSocket/SSE не реализован.
-- Docker, desktop- и APK-клиенты в этом комплекте не проверялись.
-- Пароль `toir-local` и `trust`-аутентификация PostgreSQL допустимы только для localhost и учебного стенда.
+Подробности: [Android](android/README.md), [Windows](windows/README.md), [Web](web/README.md), [Android API](toir-prof-backend/docs/ANDROID.md).

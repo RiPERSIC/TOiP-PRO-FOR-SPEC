@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-toir}
       POSTGRES_USER: ${POSTGRES_USER:-toir}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-toir-local}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -18,27 +18,27 @@ services:
     build: .
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-toir}:${POSTGRES_PASSWORD:-toir-local}@db:5432/${POSTGRES_DB:-toir}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-toir}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-toir}
     depends_on:
       db:
         condition: service_healthy
     command: ["python", "-m", "app.bootstrap", "init"]
-  seed:
+  bootstrap-admin:
     build: .
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-toir}:${POSTGRES_PASSWORD:-toir-local}@db:5432/${POSTGRES_DB:-toir}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-toir}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-toir}
     depends_on:
       migrate:
         condition: service_completed_successfully
-    command: ["python", "-m", "app.bootstrap", "seed"]
+    command: ["python", "-m", "app.bootstrap", "admin"]
   api:
     build: .
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-toir}:${POSTGRES_PASSWORD:-toir-local}@db:5432/${POSTGRES_DB:-toir}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-toir}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-toir}
     depends_on:
-      seed:
+      bootstrap-admin:
         condition: service_completed_successfully
     ports:
       - "0.0.0.0:8000:8000"

@@ -1,4 +1,7 @@
-import { Badge, Card, EmptyState, ErrorState, Skeleton } from '../../../components/ui';
+import { useEffect, useState } from 'react';
+import { Badge, Button, Card, EmptyState, ErrorState, Select, Skeleton } from '../../../components/ui';
+import { http } from '../../../api/client';
+import { useAuth } from '../../../store/auth';
 import { IconBuilding, IconUsers } from '../../../components/ui/icons';
 import { useApiQuery } from '../../../hooks/useApiQuery';
 import { formatNumber } from '../../../utils/format';
@@ -38,9 +41,44 @@ function BrigadesSkeleton() {
   );
 }
 
+function BrigadeLeader({ brigade, editable, onSaved }: { brigade: BrigadeListItem; editable: boolean; onSaved: () => void }) {
+  const [selected, setSelected] = useState(brigade.leaderId ?? '');
+  const [saved, setSaved] = useState(brigade.leaderId ?? '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => { setSelected(brigade.leaderId ?? ''); setSaved(brigade.leaderId ?? ''); }, [brigade.leaderId]);
+  const members = brigade.members ?? [];
+  const candidates = members.filter((member) => member.isActive && member.role === 'brigade_member' && member.brigadeId === brigade.id);
+  const leader = members.find((member) => member.id === saved);
+  async function saveLeader() {
+    if (saving || selected === saved) return;
+    setSaving(true); setError(null); setNotice(null);
+    try {
+      const response = await http.put(`/brigades/${encodeURIComponent(brigade.id)}/leader`, { leaderId: selected || null });
+      if (!response.success) throw new Error(response.message || 'Не удалось назначить бригадира');
+      setSaved(selected); setNotice('Бригадир сохранён'); onSaved();
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Не удалось назначить бригадира'); }
+    finally { setSaving(false); }
+  }
+  return <div className="ref-brigade__leader">
+    <p>Бригадир: {leader?.fullName ?? (saved ? 'Участник недоступен' : 'Не назначен')}</p>
+    {editable && <>
+      <Select aria-label={'Бригадир ' + brigade.code} value={selected} onChange={(value) => { setSelected(value); setNotice(null); setError(null); }}
+        disabled={saving} placeholder="Не назначен"
+        options={candidates.map((member) => ({ value: member.id, label: member.fullName }))} />
+      <Button size="sm" loading={saving} disabled={selected === saved} onClick={() => { void saveLeader(); }}>Сохранить бригадира</Button>
+      {candidates.length === 0 && <p className="ref-brigade__empty">Нет активных участников для назначения</p>}
+      {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+    </>}
+  </div>;
+}
+
 /** Вкладка «Бригады»: карточки с составом, активными заявками и загрузкой. */
 export function BrigadesTab() {
   const { data, loading, error, refresh } = useApiQuery<BrigadeListItem[]>('/brigades');
+  const { user } = useAuth();
 
   const brigades = data ?? [];
   const activeCount = brigades.filter((brigade) => brigade.isActive).length;
@@ -92,6 +130,7 @@ export function BrigadesTab() {
                 }
               >
                 <div className="ref-brigade__body">
+                  <BrigadeLeader brigade={brigade} editable={user?.role === 'admin'} onSaved={refresh} />
                   <div className="ref-brigade__workshop">
                     <IconBuilding size={15} />
                     <span>{brigade.workshopName || 'Цех не указан'}</span>

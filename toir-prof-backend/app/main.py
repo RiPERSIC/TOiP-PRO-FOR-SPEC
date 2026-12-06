@@ -17,7 +17,7 @@ import psycopg
 from .config import settings
 from .db import connect,one
 from .errors import ok
-from . import public,extras,analytics,files,reminders
+from . import public,extras,analytics,files,reminders,mobile
 from .security import decode
 
 logging.basicConfig(level=logging.INFO,format='%(message)s')
@@ -113,7 +113,7 @@ async def controls(request:Request,call_next):
     request_id=str(uuid4()); request.state.request_id=request_id; started=time.monotonic()
     try:
         length=request.headers.get('content-length')
-        maximum=6*1024*1024 if '/import/' in request.url.path else 1024*1024
+        maximum=6*1024*1024 if '/import/' in request.url.path or request.url.path.endswith('/photos') else 1024*1024
         if length and (not length.isdigit() or int(length)>maximum): return error(400,'Превышен размер запроса','VALIDATION_ERROR')
         if request.method not in ('GET','HEAD','OPTIONS'):
             body=await request.body()
@@ -147,7 +147,7 @@ def health():
     return ok({'status':'ok','database':'postgresql','contract':'1.1.0'})
 
 
-for router in (public.router,extras.router,analytics.router,files.router):
+for router in (public.router,extras.router,analytics.router,files.router,mobile.router):
     app.include_router(router,prefix='/api/v1')
     app.include_router(router,prefix='/api',include_in_schema=False)
 

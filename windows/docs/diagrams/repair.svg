@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="2680" viewBox="0 0 1560 2680" role="img" aria-labelledby="title desc">
+<title id="title">ТОиР-Проф — процесс выполнения ремонта</title>
+<desc id="desc">UML Activity Diagram с дорожками мастера, системы, бригадира и бригады; проверка полей и доступности, параллельная диагностика и подготовка, исключения нехватки материалов и отмены, цикл доработки и приёмка мастером.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#222"/></marker></defs>
+<style>
+ text{font-family:Arial,"DejaVu Sans",sans-serif;fill:#171717;text-anchor:middle;font-size:20px}
+ .title{font-size:29px;font-weight:bold}.lane{font-size:23px;font-weight:bold}.note{font-size:17px}.label{font-size:18px;font-style:italic}
+ .action{fill:white;stroke:#222;stroke-width:2;rx:14}.decision{fill:white;stroke:#222;stroke-width:2}
+ .flow{fill:none;stroke:#222;stroke-width:2;marker-end:url(#arrow)}
+</style>
+<rect width="1560" height="2680" fill="white"/>
+<text class="title" x="780" y="42">ТОиР-Проф — выполнение ремонта</text>
+<text class="note" x="780" y="72">Целевой общий процесс. Действия бригады и серверные проверки требуют интеграции REST.</text>
+<g stroke="#aaa" stroke-width="1" fill="none"><rect x="60" y="95" width="1440" height="2535"/><path d="M420 95V2630 M780 95V2630 M1140 95V2630 M60 145H1500"/></g>
+<g fill="#f2f2f2"><rect x="61" y="96" width="358" height="48"/><rect x="421" y="96" width="358" height="48"/><rect x="781" y="96" width="358" height="48"/><rect x="1141" y="96" width="358" height="48"/></g>
+<text class="lane" x="240" y="128">Мастер цеха</text><text class="lane" x="600" y="128">Система</text><text class="lane" x="960" y="128">Бригадир</text><text class="lane" x="1320" y="128">Бригада</text>
+
+<!-- Control flows precede nodes so paths never cover action text. -->
+<g class="flow">
+<path d="M240 180V200"/><path d="M240 290V350H465"/><path d="M600 390V435"/>
+<path d="M565 470H375"/><path d="M375 470H400V350H465"/><path d="M600 505V540H240V565"/>
+<path d="M205 600H80V2485H105"/><path d="M240 635V740"/><path d="M375 775H600V825"/>
+<path d="M565 860H375"/><path d="M375 860H400V775H375"/><path d="M600 895V930"/>
+<path d="M735 965H960V1045"/><path d="M960 1115V1185H735"/><path d="M600 1220V1265H1320"/>
+<path d="M1225 1272V1300"/><path d="M1405 1272V1300"/><path d="M1225 1380V1400"/><path d="M1405 1380V1400"/>
+<path d="M1320 1412V1450"/><path d="M1320 1520V1540H600V1565"/>
+<path d="M565 1600H375"/><path d="M240 1635V1655"/><path d="M205 1690H80V2485H105"/>
+<path d="M240 1725V1790"/><path d="M375 1825H440V1515H600V1565"/>
+<path d="M600 1635V1740"/><path d="M735 1775H1320V1835"/>
+<path d="M1185 1870H1115V1975H1095"/><path d="M825 1975H600V2040"/>
+<path d="M465 2075H240V2135"/><path d="M275 2170H1115V1870H1185"/>
+<path d="M240 2205V2315H465"/><path d="M600 2350V2390"/>
+<path d="M375 2485H465"/><path d="M600 2520V2560"/>
+</g>
+
+<circle cx="240" cy="168" r="12" fill="#222"/>
+<rect class="action" x="105" y="200" width="270" height="90"/>
+<text x="240" y="225"><tspan x="240">Дефект или запись ТО:</tspan><tspan x="240" dy="25">создать заявку, указать</tspan><tspan x="240" dy="25">оборудование и сроки</tspan></text>
+<rect class="action" x="465" y="310" width="270" height="80"/>
+<text x="600" y="341"><tspan x="600">Проверить поля,</tspan><tspan x="600" dy="25">цех и права</tspan></text>
+<polygon class="decision" points="600,435 635,470 600,505 565,470"/>
+<text x="698" y="475" class="note">Ошибки?</text>
+<rect class="action" x="105" y="430" width="270" height="80"/>
+<text x="240" y="461"><tspan x="240">Исправить поля</tspan><tspan x="240" dy="25">по сообщению</tspan></text>
+<text class="label" x="460" y="458">да</text><text class="label" x="627" y="531">нет</text>
+<text class="note" x="450" y="566">Заявка «Создана»</text>
+<polygon class="decision" points="240,565 275,600 240,635 205,600"/>
+<text x="330" y="605" class="note">Отменить?</text><text class="label" x="151" y="586">да</text><text class="label" x="265" y="666">нет</text>
+<rect class="action" x="105" y="740" width="270" height="70"/>
+<text x="240" y="768"><tspan x="240">Выбрать бригаду</tspan><tspan x="240" dy="25">и интервал работ</tspan></text>
+<polygon class="decision" points="600,825 635,860 600,895 565,860"/>
+<text x="688" y="850" class="note"><tspan x="688">Есть</tspan><tspan x="688" dy="23">конфликт?</tspan></text>
+<rect class="action" x="105" y="820" width="270" height="80"/>
+<text x="240" y="851"><tspan x="240">Изменить бригаду</tspan><tspan x="240" dy="25">или срок</tspan></text>
+<text class="label" x="460" y="848">да</text><text class="label" x="627" y="918">нет</text>
+<rect class="action" x="465" y="930" width="270" height="70"/>
+<text x="600" y="958"><tspan x="600">Зафиксировать назначение</tspan><tspan x="600" dy="25">и историю</tspan></text>
+<rect class="action" x="825" y="1045" width="270" height="70"/>
+<text x="960" y="1073"><tspan x="960">Принять заявку</tspan><tspan x="960" dy="25">и начать работы</tspan></text>
+<rect class="action" x="465" y="1150" width="270" height="70"/>
+<text x="600" y="1178"><tspan x="600">«В работе»: начало</tspan><tspan x="600" dy="25">и история</tspan></text>
+<rect x="1160" y="1259" width="320" height="13" fill="#222"/>
+<rect class="action" x="1155" y="1300" width="140" height="80"/>
+<text x="1225" y="1346" class="note">Диагностика</text>
+<rect class="action" x="1335" y="1300" width="145" height="80"/>
+<text x="1407" y="1326" class="note"><tspan x="1407">Инструменты</tspan><tspan x="1407" dy="22">и безопасное</tspan><tspan x="1407" dy="22">рабочее место</tspan></text>
+<rect x="1160" y="1400" width="320" height="12" fill="#222"/>
+<rect class="action" x="1185" y="1450" width="270" height="70"/>
+<text x="1320" y="1478"><tspan x="1320">Определить нужные</tspan><tspan x="1320" dy="25">материалы</tspan></text>
+<polygon class="decision" points="600,1565 635,1600 600,1635 565,1600"/>
+<text x="697" y="1591" class="note"><tspan x="697">Нехватка</tspan><tspan x="697" dy="23">материала?</tspan></text>
+<rect class="action" x="105" y="1565" width="270" height="70"/>
+<text x="240" y="1593"><tspan x="240">Получить уведомление:</tspan><tspan x="240" dy="25">ожидание материалов</tspan></text>
+<text class="label" x="460" y="1586">да</text><text class="label" x="624" y="1683">нет</text>
+<polygon class="decision" points="240,1655 275,1690 240,1725 205,1690"/>
+<text x="330" y="1695" class="note">Отменить?</text><text class="label" x="150" y="1678">да</text><text class="label" x="264" y="1765">нет</text>
+<rect class="action" x="105" y="1790" width="270" height="70"/>
+<text x="240" y="1818"><tspan x="240">Организовать пополнение</tspan><tspan x="240" dy="25">и повторить проверку</tspan></text>
+<rect class="action" x="465" y="1740" width="270" height="70"/>
+<text x="600" y="1768"><tspan x="600">Проверить остаток;</tspan><tspan x="600" dy="25">списать атомарно</tspan></text>
+<rect class="action" x="1185" y="1835" width="270" height="70"/>
+<text x="1320" y="1863"><tspan x="1320">Выполнить ремонт</tspan><tspan x="1320" dy="25">и контроль</tspan></text>
+<rect class="action" x="825" y="1940" width="270" height="70"/>
+<text x="960" y="1968"><tspan x="960">Передать результат</tspan><tspan x="960" dy="25">и фактические сроки</tspan></text>
+<rect class="action" x="465" y="2040" width="270" height="70"/>
+<text x="600" y="2068"><tspan x="600">«Выполнена»:</tspan><tspan x="600" dy="25">сохранить историю</tspan></text>
+<polygon class="decision" points="240,2135 275,2170 240,2205 205,2170"/>
+<text x="240" y="2120" class="note">Принять результат?</text>
+<text class="label" x="300" y="2157">нет</text><text class="label" x="265" y="2247">да</text>
+<text class="note" x="796" y="2155">Замечания и возврат на доработку*</text>
+<rect class="action" x="465" y="2280" width="270" height="70"/>
+<text x="600" y="2308"><tspan x="600">Проверить право мастера;</tspan><tspan x="600" dy="25">«Закрыта», история, итоги</tspan></text>
+<circle cx="600" cy="2405" r="15" fill="white" stroke="#222" stroke-width="2"/><circle cx="600" cy="2405" r="9" fill="#222"/>
+<text x="960" y="2377" class="note"><tspan x="960">* Переход возврата и правила</tspan><tspan x="960" dy="23">возврата материалов согласуются</tspan><tspan x="960" dy="23">с backend до интеграции.</tspan></text>
+<rect class="action" x="105" y="2450" width="270" height="70"/>
+<text x="240" y="2478"><tspan x="240">Указать причину</tspan><tspan x="240" dy="25">отмены</tspan></text>
+<rect class="action" x="465" y="2450" width="270" height="70"/>
+<text x="600" y="2478"><tspan x="600">Урегулировать расход*;</tspan><tspan x="600" dy="25">«Отменена» и история</tspan></text>
+<circle cx="600" cy="2575" r="15" fill="white" stroke="#222" stroke-width="2"/><circle cx="600" cy="2575" r="9" fill="#222"/>
+<text x="780" y="2660" class="note">Исходник: repair.puml. Локальная сборка не выполняет действия бригады и не выдаёт серверных полномочий.</text>
+</svg>

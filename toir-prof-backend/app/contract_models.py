@@ -83,6 +83,10 @@ class CompleteInput(Model):
     actualEnd:datetime|None=None
 
 
+class StartInput(Model):
+    actualStart:datetime|None=None
+
+
 class ReasonInput(Model):
     reason:str=Field(default='Отмена пользователем',min_length=1,max_length=1000)
 

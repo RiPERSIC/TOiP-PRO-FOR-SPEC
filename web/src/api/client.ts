@@ -1,8 +1,8 @@
 import type { ApiResponse } from '../types';
 import { getRefreshToken, getToken, setTokens } from './token';
 
-export const API_BASE = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/$/, '');
-export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
+export const API_BASE = (import.meta.env.VITE_API_URL ?? '/api/v1').replace(/\/$/, '');
+export const USE_MOCK = import.meta.env.MODE === 'test' && import.meta.env.VITE_USE_MOCK !== 'false';
 
 export class ApiError extends Error {
   status: number;

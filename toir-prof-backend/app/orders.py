@@ -4,7 +4,7 @@ from fastapi import APIRouter, Query
 from . import schemas as s
 from .db import one, many, insert, update
 from .errors import ok, fail
-from .security import DB, USER, require, order_scope, scoped_order, scoped_equipment, now
+from .security import DB, USER, require, order_scope, scoped_order, scoped_equipment, now, require_brigade_leader
 from .catalog import PAGE, SIZE, valid_brigade
 
 router=APIRouter(tags=['Work orders'])
@@ -95,15 +95,19 @@ def assign(item_id:UUID,body:s.Assignment,user=USER,db=DB):
 
 
 @router.post('/work-orders/{item_id}/start')
-def start(item_id:UUID,user=USER,db=DB):
+def start(item_id:UUID,user=USER,db=DB,actual_start=None):
     require(user,'admin','master','brigade_member')
+    require_brigade_leader(db,user)
     row=scoped_order(db,user,item_id,True)
     if row['status']!='assigned': fail(409,'Сначала назначьте бригаду')
     e=scoped_equipment(db,user,row['equipment_id'],True)
     if e['status']=='decommissioned': fail(409,'Оборудование списано')
     if one(db,"SELECT id FROM work_orders WHERE equipment_id=%s AND status IN ('in_progress','awaiting_parts')",(e['id'],)):
         fail(409,'На оборудовании уже выполняются работы')
-    row=update(db,'work_orders',item_id,{'status':'in_progress','actual_start':now()})
+    started=actual_start or now()
+    if started.tzinfo is None or started>now() or started<row['created_at']:
+        fail(400,'Некорректное фактическое время начала')
+    row=update(db,'work_orders',item_id,{'status':'in_progress','actual_start':started})
     update(db,'equipment',e['id'],{'status':'in_repair','updated_by':user['id']})
     if row['schedule_id']: update(db,'schedules',row['schedule_id'],{'status':'in_progress'})
     notify(db,row,f'Начаты работы по заявке {row["number"]}')
@@ -113,6 +117,7 @@ def start(item_id:UUID,user=USER,db=DB):
 @router.post('/work-orders/{item_id}/await-parts')
 def wait_parts(item_id:UUID,body:s.Reason,user=USER,db=DB):
     require(user,'admin','master','brigade_member')
+    require_brigade_leader(db,user)
     row=scoped_order(db,user,item_id,True)
     if row['status']!='in_progress': fail(409,'Заявка должна быть в работе')
     row=update(db,'work_orders',item_id,{'status':'awaiting_parts'})
@@ -123,6 +128,7 @@ def wait_parts(item_id:UUID,body:s.Reason,user=USER,db=DB):
 @router.post('/work-orders/{item_id}/resume')
 def resume(item_id:UUID,user=USER,db=DB):
     require(user,'admin','master','brigade_member')
+    require_brigade_leader(db,user)
     row=scoped_order(db,user,item_id,True)
     if row['status']!='awaiting_parts': fail(409,'Заявка не ожидает материалы')
     return ok(update(db,'work_orders',item_id,{'status':'in_progress'}))
@@ -138,6 +144,7 @@ def add_usage(db,user,order,usage):
 @router.post('/work-orders/{item_id}/materials',status_code=201)
 def usage(item_id:UUID,body:s.Usage,user=USER,db=DB):
     require(user,'admin','master','brigade_member')
+    require_brigade_leader(db,user)
     row=scoped_order(db,user,item_id,True)
     if row['status']!='in_progress': fail(409,'Списание доступно только во время работ')
     return ok(add_usage(db,user,row,body))
@@ -146,6 +153,7 @@ def usage(item_id:UUID,body:s.Usage,user=USER,db=DB):
 @router.post('/work-orders/{item_id}/complete')
 def complete(item_id:UUID,body:s.Completion,user=USER,db=DB):
     require(user,'admin','master','brigade_member')
+    require_brigade_leader(db,user)
     row=scoped_order(db,user,item_id,True)
     if row['status']!='in_progress': fail(409,'Заявка должна быть в работе')
     end=body.actual_end or now()

@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">ТОиР-Проф</string>
+    <string name="auth_welcome">Вы вошли как %1$s</string>
+    <string name="auth_register">Регистрация</string>
+    <string name="auth_login">Вход</string>
+    <string name="auth_create">Создать аккаунт</string>
+    <string name="auth_sign_in">Войти</string>
+    <string name="auth_sign_out">Выйти</string>
+    <string name="auth_back">Уже есть аккаунт? Войти</string>
+    <string name="auth_no_account">Нет аккаунта? Зарегистрироваться</string>
+    <string name="auth_login_required">Введите логин</string>
+    <string name="auth_email_invalid">Введите корректный email</string>
+    <string name="auth_password_required">Введите пароль</string>
+    <string name="auth_login_taken">Этот логин уже занят</string>
+    <string name="auth_invalid">Неверный логин или пароль</string>
+    <string name="auth_created">Аккаунт создан. Теперь войдите.</string>
+    <string name="auth_db_error">Ошибка базы данных. Попробуйте ещё раз.</string>
+    <string name="auth_login_hint">Логин</string>
+    <string name="auth_password_hint">Пароль</string>
+    <string name="auth_remember">Запомнить логин</string>
+</resources>

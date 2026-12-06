@@ -424,9 +424,10 @@ def order_assign(item_id:str,body:c.AssignInput,user=USER,db=DB):
 
 
 @router.post('/work-orders/{item_id}/start',tags=['Work orders'])
-def order_start(item_id:str,user=USER,db=DB):
+@idempotent
+def order_start(item_id:str,request:Request,body:c.StartInput=c.StartInput(),user=USER,db=DB):
     row=scoped_order(db,user,item_id,True)
-    result=service.resume(item_id,user,db) if row['status']=='awaiting_parts' else service.start(item_id,user,db)
+    result=service.resume(item_id,user,db) if row['status']=='awaiting_parts' else service.start(item_id,user,db,body.actualStart)
     return ok(order_row(db,result['data']))
 
 

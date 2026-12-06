@@ -1252,9 +1252,22 @@
               {
                 "key": "Accept",
                 "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/work-orders/{{entityId}}/start"
+            "url": "{{baseUrl}}/work-orders/{{entityId}}/start",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "event": [
             {
@@ -1805,6 +1818,303 @@
               }
             ],
             "url": "{{baseUrl}}/integrations/1c/sync"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if ((pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  " const b = pm.response.json(); pm.test('Envelope', () => pm.expect(b).to.have.keys(...(b.success ? ['success','data','message'] : Object.keys(b))));",
+                  " if (b.success && b.data && b.data.accessToken) {pm.environment.set('accessToken', b.data.accessToken); pm.environment.set('refreshToken', b.data.refreshToken);}",
+                  " if (b.success && b.data && b.data.url) {pm.environment.set('exportToken',b.data.url.split('/').pop());}",
+                  " if (b.success && b.data && b.data.id) {pm.environment.set('entityId',b.data.id);}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Mobile attachments and documents",
+      "item": [
+        {
+          "name": "POST /workshops",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/workshops",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if ((pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  " const b = pm.response.json(); pm.test('Envelope', () => pm.expect(b).to.have.keys(...(b.success ? ['success','data','message'] : Object.keys(b))));",
+                  " if (b.success && b.data && b.data.accessToken) {pm.environment.set('accessToken', b.data.accessToken); pm.environment.set('refreshToken', b.data.refreshToken);}",
+                  " if (b.success && b.data && b.data.url) {pm.environment.set('exportToken',b.data.url.split('/').pop());}",
+                  " if (b.success && b.data && b.data.id) {pm.environment.set('entityId',b.data.id);}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /brigades",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/brigades",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if ((pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  " const b = pm.response.json(); pm.test('Envelope', () => pm.expect(b).to.have.keys(...(b.success ? ['success','data','message'] : Object.keys(b))));",
+                  " if (b.success && b.data && b.data.accessToken) {pm.environment.set('accessToken', b.data.accessToken); pm.environment.set('refreshToken', b.data.refreshToken);}",
+                  " if (b.success && b.data && b.data.url) {pm.environment.set('exportToken',b.data.url.split('/').pop());}",
+                  " if (b.success && b.data && b.data.id) {pm.environment.set('entityId',b.data.id);}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /work-orders/{item_id}/photos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/work-orders/{{entityId}}/photos"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if ((pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  " const b = pm.response.json(); pm.test('Envelope', () => pm.expect(b).to.have.keys(...(b.success ? ['success','data','message'] : Object.keys(b))));",
+                  " if (b.success && b.data && b.data.accessToken) {pm.environment.set('accessToken', b.data.accessToken); pm.environment.set('refreshToken', b.data.refreshToken);}",
+                  " if (b.success && b.data && b.data.url) {pm.environment.set('exportToken',b.data.url.split('/').pop());}",
+                  " if (b.success && b.data && b.data.id) {pm.environment.set('entityId',b.data.id);}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /work-orders/{item_id}/photos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/work-orders/{{entityId}}/photos"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if ((pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  " const b = pm.response.json(); pm.test('Envelope', () => pm.expect(b).to.have.keys(...(b.success ? ['success','data','message'] : Object.keys(b))));",
+                  " if (b.success && b.data && b.data.accessToken) {pm.environment.set('accessToken', b.data.accessToken); pm.environment.set('refreshToken', b.data.refreshToken);}",
+                  " if (b.success && b.data && b.data.url) {pm.environment.set('exportToken',b.data.url.split('/').pop());}",
+                  " if (b.success && b.data && b.data.id) {pm.environment.set('entityId',b.data.id);}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /work-orders/{item_id}/photos/{photo_id}/file",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/work-orders/{{entityId}}/photos/{photo_id}/file"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if ((pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  " const b = pm.response.json(); pm.test('Envelope', () => pm.expect(b).to.have.keys(...(b.success ? ['success','data','message'] : Object.keys(b))));",
+                  " if (b.success && b.data && b.data.accessToken) {pm.environment.set('accessToken', b.data.accessToken); pm.environment.set('refreshToken', b.data.refreshToken);}",
+                  " if (b.success && b.data && b.data.url) {pm.environment.set('exportToken',b.data.url.split('/').pop());}",
+                  " if (b.success && b.data && b.data.id) {pm.environment.set('entityId',b.data.id);}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /equipment/{item_id}/documents",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/equipment/{{entityId}}/documents"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if ((pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  " const b = pm.response.json(); pm.test('Envelope', () => pm.expect(b).to.have.keys(...(b.success ? ['success','data','message'] : Object.keys(b))));",
+                  " if (b.success && b.data && b.data.accessToken) {pm.environment.set('accessToken', b.data.accessToken); pm.environment.set('refreshToken', b.data.refreshToken);}",
+                  " if (b.success && b.data && b.data.url) {pm.environment.set('exportToken',b.data.url.split('/').pop());}",
+                  " if (b.success && b.data && b.data.id) {pm.environment.set('entityId',b.data.id);}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /equipment/{item_id}/documents",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/equipment/{{entityId}}/documents",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if ((pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  " const b = pm.response.json(); pm.test('Envelope', () => pm.expect(b).to.have.keys(...(b.success ? ['success','data','message'] : Object.keys(b))));",
+                  " if (b.success && b.data && b.data.accessToken) {pm.environment.set('accessToken', b.data.accessToken); pm.environment.set('refreshToken', b.data.refreshToken);}",
+                  " if (b.success && b.data && b.data.url) {pm.environment.set('exportToken',b.data.url.split('/').pop());}",
+                  " if (b.success && b.data && b.data.id) {pm.environment.set('entityId',b.data.id);}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /brigades/{item_id}/leader",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/brigades/{{entityId}}/leader",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "event": [
             {

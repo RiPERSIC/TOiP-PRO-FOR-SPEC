@@ -84,6 +84,13 @@ def require(user,*roles):
         fail(403,'Недостаточно прав')
 
 
+def require_brigade_leader(db,user):
+    if user['role']=='brigade_member' and not one(db,
+            'SELECT id FROM brigades WHERE id=%s AND leader_id=%s AND active',
+            (user['brigade_id'],user['id'])):
+        fail(403,'Изменение заявки доступно только бригадиру')
+
+
 def equipment_scope(user,alias='e'):
     if user['role']=='master':
         return f'{alias}.workshop_id=%s',[user['workshop_id']]

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../api/client';
-import { MOCK_TODAY } from '../../utils/demoClock';
 import {
   Button,
   Checkbox,
@@ -17,16 +16,7 @@ import { useAuth } from '../../store/auth';
 import { LoginSchematic } from './LoginSchematic';
 import './login.css';
 
-const DEMO_PASSWORD = 'toir2027';
 const REMEMBER_KEY = 'toir.remember';
-
-const DEMO_ACCOUNTS = [
-  { role: 'Администратор', email: 'admin@toir-prof.ru' },
-  { role: 'Руководитель', email: 'egorov@toir-prof.ru' },
-  { role: 'Начальник РМС', email: 'gromov@toir-prof.ru' },
-  { role: 'Инженер', email: 'belov@toir-prof.ru' },
-  { role: 'Мастер', email: 'ivanov@toir-prof.ru' },
-];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -119,14 +109,6 @@ export default function LoginPage() {
     storeRemember(checked);
   };
 
-  const handleDemoFill = (demoEmail: string) => {
-    setEmail(demoEmail);
-    setPassword(DEMO_PASSWORD);
-    setEmailError(null);
-    setPasswordError(null);
-    setServerError(null);
-  };
-
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const emailMessage = validateEmail(email);
@@ -175,7 +157,7 @@ export default function LoginPage() {
         </figure>
 
         <div className="page-login__brand-foot">
-          © {MOCK_TODAY.getFullYear()} АО «ПМЗ» · ТОиР-Проф
+          © {new Date().getFullYear()} АО «ПМЗ» · ТОиР-Проф
         </div>
       </aside>
 
@@ -276,33 +258,10 @@ export default function LoginPage() {
             ) : null}
           </form>
 
-          <div className="page-login__demo">
-            <div className="page-login__demo-head">
-              <span className="page-login__demo-title">Демо-доступ</span>
-              <span className="page-login__demo-pass">
-                пароль <code>toir2027</code>
-              </span>
-            </div>
-            <div className="page-login__demo-list">
-              {DEMO_ACCOUNTS.map((account) => (
-                <button
-                  key={account.email}
-                  type="button"
-                  className="page-login__demo-row"
-                  onClick={() => handleDemoFill(account.email)}
-                  title={'Подставить ' + account.email + ' / ' + DEMO_PASSWORD}
-                  disabled={loading}
-                >
-                  <span className="page-login__demo-role">{account.role}</span>
-                  <span className="page-login__demo-email">{account.email}</span>
-                </button>
-              ))}
-            </div>
-          </div>
         </section>
 
         <div className="page-login__foot">
-          © {MOCK_TODAY.getFullYear()} АО «ПМЗ» · ТОиР-Проф
+          © {new Date().getFullYear()} АО «ПМЗ» · ТОиР-Проф
         </div>
       </main>
 

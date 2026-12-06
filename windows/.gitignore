@@ -1,0 +1,6 @@
+/target/
+/.tools/
+/.test-data/
+/Готовая поставка/
+*.log
+

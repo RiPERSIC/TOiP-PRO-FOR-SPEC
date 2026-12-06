@@ -435,3 +435,9 @@
     justify-content: flex-start;
   }
 }
+.ref-brigade__leader {
+  display: grid;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--border);
+}

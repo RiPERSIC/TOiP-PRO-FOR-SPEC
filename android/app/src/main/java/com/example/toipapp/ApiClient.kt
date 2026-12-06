@@ -1,0 +1,144 @@
+package com.example.toipapp
+
+import android.content.Context
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
+
+class ApiException(val status: Int, message: String) : RuntimeException(message)
+
+object AppSession {
+    internal val guard = Any()
+    @Volatile internal var generation = 0L
+    @Volatile var current: CrewSession? = null
+    @Volatile internal var accessToken = ""
+    @Volatile internal var refreshToken = ""
+    @Volatile var baseUrl = ""
+    fun login(context: Context, endpoint: String, email: String, password: String): CrewSession {
+        val url = endpoint.trim().trimEnd('/')
+        require(url.startsWith("https://") || url.startsWith("http://")) { "Укажите полный адрес API с http:// или https://" }
+        val loginGeneration = synchronized(guard) {
+            generation++; current = null; accessToken = ""; refreshToken = ""; baseUrl = url; generation
+        }
+        val data = ApiClient.request("POST", "/auth/login", JSONObject().put("email", email).put("password", password), authenticated = false, expectedEndpoint = url, expectedGeneration = loginGeneration) as JSONObject
+        synchronized(guard) {
+            checkGeneration(loginGeneration)
+            accessToken = data.getString("accessToken"); refreshToken = data.getString("refreshToken")
+        }
+        val user = data.getJSONObject("user")
+        val brigade = user.optString("brigadeId").takeUnless { it == "null" }.orEmpty()
+        val role = user.getString("role")
+        var leader = role in setOf("admin", "master")
+        if (role == "brigade_member" && brigade.isNotBlank()) {
+            val brigades = ApiClient.request("GET", "/brigades", expectedEndpoint = url, expectedGeneration = loginGeneration) as org.json.JSONArray
+            for (i in 0 until brigades.length()) {
+                val b = brigades.getJSONObject(i)
+                if (b.optString("id") == brigade) leader = b.optString("leaderId") == user.getString("id")
+            }
+        }
+        val session = CrewSession(user.optString("fullName", email), if (leader) CrewRole.FOREMAN else CrewRole.MEMBER, brigade, user.getString("id"), role, url)
+        synchronized(guard) { checkGeneration(loginGeneration); current = session }
+        context.getSharedPreferences("api_settings", Context.MODE_PRIVATE).edit().putString("base_url", url).apply()
+        return session
+    }
+    fun logout(context: Context) {
+        val (token,endpoint) = synchronized(guard) {
+            val old = accessToken to baseUrl
+            generation++; current = null; accessToken = ""; refreshToken = ""; old
+        }
+        Thread {
+            try {
+                val connection = URL("$endpoint/auth/logout").openConnection() as HttpURLConnection
+                connection.requestMethod = "POST"; connection.connectTimeout = 5000; connection.readTimeout = 5000
+                connection.setRequestProperty("Authorization", "Bearer $token")
+                try { connection.inputStream.close() } finally { connection.disconnect() }
+            } catch (_: Exception) { /* Local logout always succeeds, including offline. */ }
+        }.start()
+    }
+    internal fun checkGeneration(expected: Long) {
+        if(generation != expected) throw kotlinx.coroutines.CancellationException("Сессия изменилась")
+    }
+}
+
+object ApiClient {
+    @Synchronized private fun refresh(generation: Long) {
+        val credentials = synchronized(AppSession.guard) {
+            AppSession.checkGeneration(generation)
+            AppSession.refreshToken to AppSession.baseUrl
+        }
+        if (credentials.first.isBlank()) throw ApiException(401, "Сессия завершена. Войдите снова.")
+        val data = request("POST", "/auth/refresh", JSONObject().put("refreshToken", credentials.first), authenticated = false, expectedEndpoint = credentials.second, expectedGeneration = generation) as JSONObject
+        synchronized(AppSession.guard) {
+            AppSession.checkGeneration(generation)
+            AppSession.accessToken = data.getString("accessToken"); AppSession.refreshToken = data.getString("refreshToken")
+        }
+    }
+    fun request(method: String, path: String, body: JSONObject? = null, key: String? = null, authenticated: Boolean = true, retry: Boolean = true, session: CrewSession? = null, expectedEndpoint: String? = null, expectedGeneration: Long? = null): Any {
+        val (connection,generation) = open(method, path, authenticated,session,expectedEndpoint,expectedGeneration)
+        if (key != null) connection.setRequestProperty("Idempotency-Key", key)
+        try {
+            if (body != null) {
+                connection.doOutput = true; connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            }
+            AppSession.checkGeneration(generation)
+            if (connection.responseCode == 401 && authenticated && retry) {
+                connection.disconnect(); refresh(generation); return request(method, path, body, key, true, false,session,expectedEndpoint,generation)
+            }
+            return parse(connection).also { AppSession.checkGeneration(generation) }
+        } finally { connection.disconnect() }
+    }
+    fun upload(path: String, file: File, kind: String, operationId: String, session: CrewSession): Any {
+        val boundary = "toir-${UUID.randomUUID()}"
+        val (connection,generation) = open("POST", path, true,session)
+        connection.doOutput = true
+        connection.setRequestProperty("Idempotency-Key", operationId)
+        connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+        try {
+            connection.outputStream.use { output ->
+                fun text(value: String) = output.write(value.toByteArray(Charsets.UTF_8))
+                for ((name, value) in mapOf("kind" to kind, "operationId" to operationId)) text("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n")
+                text("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"photo.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n")
+                file.inputStream().use { it.copyTo(output) }
+                text("\r\n--$boundary--\r\n")
+            }
+            AppSession.checkGeneration(generation)
+            if (connection.responseCode == 401) { refresh(generation); throw IOException("Сессия обновлена. Повторите синхронизацию.") }
+            return parse(connection).also { AppSession.checkGeneration(generation) }
+        } finally { connection.disconnect() }
+    }
+    fun download(path: String, target: File,session: CrewSession,retry: Boolean=true) {
+        val (connection,generation) = open("GET", path, true,session)
+        try {
+            if(connection.responseCode==401 && retry) { connection.disconnect(); refresh(generation); download(path,target,session,false); return }
+            if (connection.responseCode !in 200..299) { parse(connection); return }
+            val temp = File(target.parentFile, target.name + ".part")
+            try { connection.inputStream.use { input -> temp.outputStream().use { input.copyTo(it) } }; AppSession.checkGeneration(generation); check(temp.renameTo(target)) }
+            finally { temp.delete() }
+        } finally { connection.disconnect() }
+    }
+    private fun open(method: String, path: String, authenticated: Boolean,session: CrewSession?, expectedEndpoint: String? = null, expectedGeneration: Long? = null): Pair<HttpURLConnection,Long> {
+        val snapshot = synchronized(AppSession.guard) {
+            expectedGeneration?.let { AppSession.checkGeneration(it) }
+            if(session != null && AppSession.current !== session) throw kotlinx.coroutines.CancellationException("Сессия изменилась")
+            Triple(expectedEndpoint ?: session?.serverUrl ?: AppSession.baseUrl,AppSession.accessToken,AppSession.generation)
+        }
+        require(snapshot.first.isNotBlank()) { "Адрес API не задан" }
+        val connection = (URL(snapshot.first + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = method; connectTimeout = 10000; readTimeout = 20000
+            setRequestProperty("Accept", "application/json")
+            if (authenticated) setRequestProperty("Authorization", "Bearer ${snapshot.second}")
+        }
+        return connection to snapshot.third
+    }
+    private fun parse(connection: HttpURLConnection): Any {
+        val status = connection.responseCode
+        val raw = (if (status in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        val payload = try { JSONObject(raw) } catch (_: Exception) { throw ApiException(status, "Сервер вернул некорректный ответ ($status)") }
+        if (status !in 200..299 || !payload.optBoolean("success")) throw ApiException(status, payload.optString("message", "Ошибка сервера ($status)"))
+        return payload.opt("data") ?: JSONObject.NULL
+    }
+}

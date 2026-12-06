@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F0EDE4"
+    android:fillViewport="true"
+    tools:context=".MainActivity">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="24dp"
+        android:orientation="vertical">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="serif"
+        android:text="ТОиР-Проф"
+        android:textStyle="bold"
+        android:textSize="34sp"
+        android:textColor="#11293B"
+        android:layout_marginTop="24dp" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Техническое обслуживание и ремонт"
+        android:textColor="#575146"
+        android:textSize="16sp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="28dp" />
+    <TextView
+        android:id="@+id/main_lablel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginTop="16dp"
+        android:fontFamily="serif"
+        android:text="@string/auth_login"
+        android:textColor="#191813"
+        android:textSize="25sp"
+        android:textStyle="bold" />
+
+    <EditText
+        android:id="@+id/user_login"
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:ems="10"
+        android:layout_gravity="center"
+        android:layout_marginTop="20dp"
+        android:inputType="text"
+        android:textColorHint="#857D6E"
+        android:textColor="#191813"
+        android:hint="@string/auth_login_hint" />
+
+    <EditText
+        android:id="@+id/user_email"
+        android:visibility="gone"
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:ems="10"
+        android:layout_gravity="center"
+        android:layout_marginTop="20dp"
+        android:inputType="textEmailAddress"
+        android:textColorHint="#857D6E"
+        android:textColor="#191813"
+        android:hint="Электронная почта"/>
+
+    <EditText
+        android:id="@+id/user_passwords"
+        android:saveEnabled="false"
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:layout_gravity="center"
+        android:layout_marginTop="20dp"
+        android:ems="10"
+        android:hint="@string/auth_password_hint"
+        android:inputType="textPassword"
+        android:textColor="#191813"
+        android:textColorHint="#857D6E" />
+
+    <CheckBox
+        android:id="@+id/user_remember"
+        android:layout_gravity="center"
+        android:layout_width="wrap_content"
+        android:layout_height="50dp"
+        android:textColor="#191813"
+        android:text="@string/auth_remember" />
+
+    <Button
+        android:textColor="#FFFDF7"
+        android:id="@+id/button_login"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginTop="20dp"
+        android:backgroundTint="#1B4A72"
+        android:text="@string/auth_sign_in" />
+
+    <Button
+        android:id="@+id/button_switch_mode"
+        style="?android:attr/borderlessButtonStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:text="@string/auth_no_account"
+        android:textColor="#191813" />
+
+    </LinearLayout>
+</ScrollView>

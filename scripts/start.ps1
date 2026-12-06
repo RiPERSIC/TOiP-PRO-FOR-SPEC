@@ -1,101 +1,37 @@
-# Запуск всего стенда: PostgreSQL + FastAPI + веб-клиент.
-# При первом запуске bootstrap.ps1 сам создаёт окружение и скачивает PostgreSQL.
-# Использование: powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1 [-Mode both|mock|real]
-param(
-    [ValidateSet('both', 'mock', 'real')]
-    [string]$Mode = 'both'
-)
-$ErrorActionPreference = 'Stop'
-$Root = Split-Path -Parent $PSScriptRoot
-$Backend = Join-Path $Root 'toir-prof-backend'
-$Web = Join-Path $Root 'web'
-$Runtime = Join-Path $Root 'runtime'
-$StateFile = Join-Path $Runtime 'processes.json'
-$Local = Join-Path $Backend '.local'
-
-function Test-Port([int]$Port) {
-    return [bool](Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+﻿param([string]$ApiHost='127.0.0.1',[string]$WebHost='127.0.0.1')
+. (Join-Path $PSScriptRoot 'common.ps1')
+$settings=Read-Settings
+Write-Host 'Проверка конфигурации и портов...'
+if(Test-Path -LiteralPath $StatePath){
+    $existing=Get-Content -LiteralPath $StatePath -Raw | ConvertFrom-Json
+    if((Test-OwnedProcess $existing.api 'api') -or (Test-OwnedProcess $existing.web 'web')){throw 'Проект уже запущен. Используйте status.cmd или stop.cmd.'}
 }
-
-function Wait-Http([string]$Url, [int]$Seconds = 30) {
-    $deadline = (Get-Date).AddSeconds($Seconds)
-    do {
-        try {
-            $response = Invoke-WebRequest -UseBasicParsing -Uri $Url -TimeoutSec 3 -ErrorAction Stop
-            if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 500) { return $true }
-        } catch {
-            Start-Sleep -Milliseconds 500
-        }
-    } while ((Get-Date) -lt $deadline)
-    return $false
-}
-
-New-Item -ItemType Directory -Path $Runtime -Force | Out-Null
-New-Item -ItemType Directory -Path $Local -Force | Out-Null
-
-foreach ($port in 8000, 5173, 5174) {
-    if (Test-Port $port) {
-        throw "Порт $port уже занят. Остановите старые процессы: powershell -File .\scripts\stop.ps1"
+Assert-FreePort $settings.apiPort; Assert-FreePort $settings.webPort
+Load-ServerEnvironment
+Write-Host 'Запуск PostgreSQL...'
+Start-Database $settings
+$started=@{root=$ProjectRoot;api=$null;web=$null;apiPort=$settings.apiPort;webPort=$settings.webPort}
+try {
+    Write-Host 'Запуск API...'
+    $started.api=Start-OwnedProcess -Executable $settings.python -Arguments @('-m','uvicorn','app.main:app','--app-dir',$BackendDirectory,'--host',$ApiHost,'--port',"$($settings.apiPort)",'--no-access-log') -Directory $BackendDirectory -LogName 'api'
+    $started | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $StatePath -Encoding utf8
+    Wait-Http "http://127.0.0.1:$($settings.apiPort)/health"
+    Write-Host 'Запуск сайта...'
+    $env:VITE_API_URL=if($settings.apiPort -eq 8000){'/api/v1'}else{"http://127.0.0.1:$($settings.apiPort)/api/v1"}
+    $webArguments=if(Test-Path -LiteralPath (Join-Path $WebDirectory 'dist\index.html')){
+        @((Join-Path $WebDirectory 'serve.mjs'),'--host',$WebHost,'--port',"$($settings.webPort)",'--api-port',"$($settings.apiPort)")
+    }else{
+        @((Join-Path $WebDirectory 'node_modules\vite\bin\vite.js'),'--host',$WebHost,'--port',"$($settings.webPort)",'--strictPort')
     }
+    $started.web=Start-OwnedProcess -Executable $settings.node -Arguments $webArguments -Directory $WebDirectory -LogName 'web'
+    $started | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $StatePath -Encoding utf8
+    Wait-Http "http://127.0.0.1:$($settings.webPort)/"
+} catch {
+    Stop-OwnedProcess $started.web 'web'; Stop-OwnedProcess $started.api 'api'
+    if(Test-Path -LiteralPath $StatePath){Remove-Item -LiteralPath $StatePath}
+    throw
 }
-
-Write-Host '== Подготовка окружения ==' -ForegroundColor Cyan
-& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'bootstrap.ps1')
-if ($LASTEXITCODE -ne 0) { throw 'Подготовка окружения завершилась ошибкой.' }
-
-$started = [ordered]@{ startedAt = (Get-Date).ToString('s'); mode = $Mode; api = $null; webMock = $null; webReal = $null }
-
-Write-Host '== API ==' -ForegroundColor Cyan
-$python = Join-Path $Backend '.venv\Scripts\python.exe'
-$api = Start-Process -FilePath $python `
-    -ArgumentList '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8000', '--no-access-log' `
-    -WorkingDirectory $Backend `
-    -RedirectStandardOutput (Join-Path $Local 'api.out.log') `
-    -RedirectStandardError (Join-Path $Local 'api.log') `
-    -WindowStyle Hidden -PassThru
-$started.api = $api.Id
-if (-not (Wait-Http 'http://127.0.0.1:8000/health' 30)) { throw 'API не ответил на /health. Смотрите .local\api.log.' }
-
-$node = (Get-Command node.exe -ErrorAction Stop).Source
-$vite = Join-Path $Web 'node_modules\vite\bin\vite.js'
-if (-not (Test-Path $vite)) { throw 'Не установлены зависимости web. Выполните: cd web; npm install' }
-
-function Start-Web([int]$Port, [bool]$UseMock, [string]$LogName) {
-    $oldMock = $env:VITE_USE_MOCK
-    $oldApi = $env:VITE_API_URL
-    try {
-        $env:VITE_USE_MOCK = if ($UseMock) { 'true' } else { 'false' }
-        $env:VITE_API_URL = if ($UseMock) { '/api' } else { 'http://localhost:8000/api/v1' }
-        $process = Start-Process -FilePath $node `
-            -ArgumentList $vite, '--host', '127.0.0.1', '--port', "$Port", '--strictPort' `
-            -WorkingDirectory $Web `
-            -RedirectStandardOutput (Join-Path $Local "$LogName.out.log") `
-            -RedirectStandardError (Join-Path $Local "$LogName.log") `
-            -WindowStyle Hidden -PassThru
-        return $process.Id
-    } finally {
-        $env:VITE_USE_MOCK = $oldMock
-        $env:VITE_API_URL = $oldApi
-    }
-}
-
-if ($Mode -in @('both', 'mock')) {
-    Write-Host '== Web (mock, 5173) ==' -ForegroundColor Cyan
-    $started.webMock = Start-Web 5173 $true 'web-mock'
-    if (-not (Wait-Http 'http://127.0.0.1:5173/' 30)) { throw 'Mock-клиент не запустился. Смотрите .local\web-mock.log.' }
-}
-if ($Mode -in @('both', 'real')) {
-    Write-Host '== Web (real API, 5174) ==' -ForegroundColor Cyan
-    $started.webReal = Start-Web 5174 $false 'web-real'
-    if (-not (Wait-Http 'http://127.0.0.1:5174/' 30)) { throw 'Клиент с реальным API не запустился. Смотрите .local\web-real.log.' }
-}
-
-$started | ConvertTo-Json | Set-Content -LiteralPath $StateFile -Encoding utf8
-
-Write-Host ''
-Write-Host 'Стенд запущен.' -ForegroundColor Green
-Write-Host '  API:          http://127.0.0.1:8000/docs'
-if ($Mode -in @('both', 'mock')) { Write-Host '  Mock:         http://localhost:5173' }
-if ($Mode -in @('both', 'real')) { Write-Host '  Реальный API: http://localhost:5174' }
-Write-Host '  Демо-вход:    admin@toir-prof.ru / toir2027'
-Write-Host '  Остановка:    powershell -File .\scripts\stop.ps1'
+Write-Host "API: http://127.0.0.1:$($settings.apiPort)/docs"
+Write-Host "Web: http://localhost:$($settings.webPort)"
+Write-Host "Первичный вход: $(Join-Path $RuntimeDirectory 'first-login.txt')"
+Write-Host 'Остановка: stop.cmd. Для телефона укажите start.cmd -ApiHost 0.0.0.0 и LAN-IP компьютера в Android.'

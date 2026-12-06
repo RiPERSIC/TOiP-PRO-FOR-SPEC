@@ -1,5 +1,5 @@
 """python -m app.bootstrap init|seed|artifacts. Never drops an existing database."""
-import sys,hashlib,json
+import sys,hashlib,json,os
 from pathlib import Path
 from datetime import timedelta
 from .db import connect,one,insert
@@ -18,10 +18,17 @@ def migrate():
         old=one(db,"SELECT checksum FROM schema_migrations WHERE version='001'")
         if old:
             if old['checksum']!=checksum: raise RuntimeError('Migration 001 changed: create a new database for this release or write an explicit upgrade migration')
-            print('Schema already current'); return
-        db.execute(text,prepare=False)
-        db.execute("INSERT INTO schema_migrations(version,checksum) VALUES('001',%s)",(checksum,))
-    print('Migration 001 applied')
+        else:
+            db.execute(text,prepare=False)
+            db.execute("INSERT INTO schema_migrations(version,checksum) VALUES('001',%s)",(checksum,))
+        addition=(ROOT/'sql'/'002_android.sql').read_text(encoding='utf-8')
+        digest=hashlib.sha256(addition.encode()).hexdigest()
+        installed=one(db,"SELECT checksum FROM schema_migrations WHERE version='002'")
+        if installed and installed['checksum']!=digest: raise RuntimeError('Migration 002 checksum mismatch')
+        if not installed:
+            db.execute(addition,prepare=False)
+            db.execute("INSERT INTO schema_migrations(version,checksum) VALUES('002',%s)",(digest,))
+    print('Schema migrations applied')
 
 
 USERS=[
@@ -49,6 +56,8 @@ def seed():
             if one(db,'SELECT id FROM users WHERE id=%s',(uid,)): continue
             insert(db,'users',{'id':uid,'email':email+'@toir-prof.ru','full_name':name,'password_hash':password,
                 'role':role,'workshop_id':ws,'brigade_id':br,'position':{'admin':'Администратор','manager':'Руководитель ТОиР','engineer':'Инженер по ТОиР','master':'Мастер цеха','brigade_member':'Ремонтник'}[role]})
+        for brigade,leader in [('BR-1','US-9'),('BR-2','US-11'),('BR-3','US-12')]:
+            db.execute('UPDATE brigades SET leader_id=%s WHERE id=%s AND leader_id IS NULL',(leader,brigade))
         # Illustrative history relative to real server time, not mock's frozen date.
         t=now()
         for i,e,br in [(1,'EQ-002','BR-1'),(2,'EQ-006','BR-2'),(3,'EQ-013','BR-3')]:
@@ -79,9 +88,25 @@ def artifacts():
     print('OpenAPI, Postman and XLSX import templates generated')
 
 
+def admin():
+    email=os.environ.get('BOOTSTRAP_ADMIN_EMAIL','admin@toir-prof.ru').strip().lower()
+    password=os.environ.get('BOOTSTRAP_ADMIN_PASSWORD','')
+    if '@' not in email or len(password)<12 or password.startswith('REPLACE_'): raise RuntimeError('Set BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD (minimum 12 characters)')
+    with connect() as db:
+        for code,name in [('admin','Администратор'),('manager','Руководитель'),('engineer','Инженер'),('master','Мастер'),('brigade_member','Участник бригады')]:
+            db.execute('INSERT INTO roles(code,name) VALUES(%s,%s) ON CONFLICT(code) DO NOTHING',(code,name))
+        existing=one(db,'SELECT id,role FROM users WHERE email=%s',(email,))
+        if existing:
+            if existing['role']!='admin': raise RuntimeError('Bootstrap email belongs to a non-admin account')
+            print('Administrator already exists; credentials unchanged'); return
+        insert(db,'users',{'email':email,'full_name':'Администратор системы','password_hash':hasher.hash(password),'role':'admin'})
+    print('Administrator created')
+
+
 if __name__=='__main__':
     command=sys.argv[1] if len(sys.argv)>1 else 'init'
     if command=='init': migrate()
     elif command=='seed': seed()
     elif command=='artifacts': artifacts()
-    else: raise SystemExit('Use init, seed or artifacts')
+    elif command=='admin': admin()
+    else: raise SystemExit('Use init, admin, seed or artifacts')

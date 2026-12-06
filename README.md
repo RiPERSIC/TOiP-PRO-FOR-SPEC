@@ -48,6 +48,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 
 Репозиторий: https://github.com/RiPERSIC/TOiP-PRO-FOR-SPEC
 
+```powershell
+git clone https://github.com/RiPERSIC/TOiP-PRO-FOR-SPEC.git
+cd TOiP-PRO-FOR-SPEC
+```
+
 В git входят исходники, документация, дампы `database\` и артефакты проверки печати. Каталог `runtime\` (бинарники PostgreSQL и живой кластер, около 1 ГБ) исключён через `.gitignore`; после клонирования базу нужно восстановить из `database\` по инструкции `database\README.md`.
 
 ## База данных

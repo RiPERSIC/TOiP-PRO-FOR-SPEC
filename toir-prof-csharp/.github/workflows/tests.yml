@@ -1,0 +1,26 @@
+name: CSharp backend
+on: [push, pull_request]
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: toir
+          POSTGRES_PASSWORD: ci-test-only
+          POSTGRES_DB: toir_test_csharp_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U toir -d toir_test_csharp_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: Host=localhost;Database=toir_test_csharp_ci;Username=toir;Password=ci-test-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: sudo apt-get update && sudo apt-get install -y libfontconfig1 libfreetype6
+      - run: dotnet restore ToirProf.slnx --locked-mode
+      - run: dotnet test ToirProf.slnx --no-restore -v minimal

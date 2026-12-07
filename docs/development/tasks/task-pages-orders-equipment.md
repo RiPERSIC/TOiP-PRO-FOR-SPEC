@@ -1,6 +1,6 @@
 # Задача: экраны «Заявки» и «Оборудование» (веб-клиент ТОиР-Проф)
 
-Сначала прочитай: web/CONTEXT.md, web/src/types.ts, web/src/components/ui/index.ts, web/src/store/auth.tsx, web/src/routes.ts, web/src/api/mock/index.ts.
+Сначала прочитай: docs/development/CONTEXT.md, web/src/types.ts, web/src/components/ui/index.ts, web/src/store/auth.tsx, web/src/routes.ts, web/src/api/mock/index.ts.
 
 Создай ТОЛЬКО:
 - src/pages/workorders/WorkOrdersPage.tsx, WorkOrderDetailPage.tsx, workorders.css, components/*

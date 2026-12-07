@@ -1,6 +1,6 @@
 # Задача: тесты веб-клиента (Vitest)
 
-Сначала прочитай: web/CONTEXT.md, web/src/types.ts, web/src/api/client.ts, web/src/api/mock/* (все), web/src/utils/*, web/src/components/ui/DataTable.tsx, web/src/store/auth.tsx, vite.config.ts.
+Сначала прочитай: docs/development/CONTEXT.md, web/src/types.ts, web/src/api/client.ts, web/src/api/mock/* (все), web/src/utils/*, web/src/components/ui/DataTable.tsx, web/src/store/auth.tsx, vite.config.ts.
 
 Создай ТОЛЬКО файлы тестов (и, при необходимости, небольшие фикстуры-хелперы в src/test/):
 1. src/utils/format.test.ts

@@ -25,7 +25,7 @@
 
 ## Воспроизведение PDF
 
-Печать из интерфейса идёт через скрытый iframe (`src/utils/export.ts`), без `window.open`. Для получения PDF из сохранённого HTML:
+Печать из интерфейса идёт через скрытый iframe (`web/src/utils/export.ts`), без `window.open`. Для получения PDF из сохранённого HTML:
 
 ```powershell
 & 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe' `

@@ -1,6 +1,6 @@
 # Задача: экраны «Отчёты» и «Вход»
 
-Сначала прочитай: web/CONTEXT.md, web/src/types.ts, web/src/components/ui/index.ts, web/src/store/auth.tsx, web/src/routes.ts, web/src/api/mock/index.ts.
+Сначала прочитай: docs/development/CONTEXT.md, web/src/types.ts, web/src/components/ui/index.ts, web/src/store/auth.tsx, web/src/routes.ts, web/src/api/mock/index.ts.
 
 Создай ТОЛЬКО:
 - src/pages/reports/ReportsPage.tsx, reports.css, components/*

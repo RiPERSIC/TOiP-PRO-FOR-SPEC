@@ -135,7 +135,10 @@ export async function api<T>(
   const url = API_BASE + path + buildQueryString(opts.query);
 
   const send = async (): Promise<Response> => {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    // Content-Type только при наличии тела: ASP.NET Core отвергает пустой
+    // JSON-body (400 «Некорректный JSON») на GET и bodyless POST/DELETE.
+    const headers: Record<string, string> = {};
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
     const token = getToken();
     if (token) headers['Authorization'] = 'Bearer ' + token;
     return fetch(url, {

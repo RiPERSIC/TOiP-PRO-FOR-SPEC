@@ -723,7 +723,11 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
     public async Task EquipmentDocumentsCrud()
     {
         var admin = await Token();
-        Assert.Empty((await Send("GET", "equipment/EQ-001/documents", token: admin))["data"]!.AsArray());
+        var initial = (await Send("GET", "equipment/EQ-001/documents", token: admin))["data"]!.AsArray();
+        var passport = Assert.Single(initial);
+        Assert.Equal("passport-EQ-001", passport!["id"]!.GetValue<string>());
+        Assert.Equal("Паспорт оборудования", passport["title"]!.GetValue<string>());
+        Assert.Contains("Инвентарный номер", passport["body"]!.GetValue<string>());
 
         var created = (await Send("POST", "equipment/EQ-001/documents", new
         {
@@ -734,8 +738,10 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
         Assert.Null(created["url"]);
 
         var list = (await Send("GET", "equipment/EQ-001/documents", token: admin))["data"]!.AsArray();
-        var document = Assert.Single(list);
-        Assert.Equal(created["id"]!.GetValue<string>(), document!["id"]!.GetValue<string>());
+        Assert.Equal(2, list.Count);
+        Assert.Equal("passport-EQ-001", list[0]!["id"]!.GetValue<string>());
+        var document = list[1]!;
+        Assert.Equal(created["id"]!.GetValue<string>(), document["id"]!.GetValue<string>());
 
         await Send("GET", "equipment/EQ-001/documents", status: 404, token: await Token("kuznetsov"));
         await Send("POST", "equipment/EQ-001/documents", new { title = "x", body = "y" }, 403, await Token("egorov"));

@@ -39,6 +39,16 @@ interface FormErrors {
   plannedEnd?: string;
 }
 
+/**
+ * Поля plannedStart/plannedEnd в API — это ISO 8601 со смещением зоны.
+ * <input type="date"> отдаёт YYYY-MM-DD, поэтому дополняем дату временем
+ * по Москве: начало плана — 00:00, окончание — конец выбранного дня.
+ */
+function toPlannedInstant(value: string, endOfDay = false): string | undefined {
+  if (!value) return undefined;
+  return value + (endOfDay ? 'T23:59:59' : 'T00:00:00') + '+03:00';
+}
+
 const TYPE_OPTIONS = (Object.keys(WORK_ORDER_TYPE_LABELS) as WorkOrderType[]).map((value) => ({
   value,
   label: WORK_ORDER_TYPE_LABELS[value],
@@ -160,8 +170,8 @@ export function CreateWorkOrderModal({
         description: description.trim(),
         reason: reason.trim() || undefined,
         brigadeId: brigadeId || undefined,
-        plannedStart: plannedStart || undefined,
-        plannedEnd: plannedEnd || undefined,
+        plannedStart: toPlannedInstant(plannedStart),
+        plannedEnd: toPlannedInstant(plannedEnd, true),
       });
       const created = response.data;
       if (!created) throw new Error(response.message || 'Заявка не создана.');

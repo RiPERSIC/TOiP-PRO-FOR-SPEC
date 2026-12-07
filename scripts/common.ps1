@@ -257,6 +257,14 @@ function Start-OwnedProcess([string]$Executable,[string[]]$Arguments,[string]$Di
     $process = Start-Process -FilePath $Executable -ArgumentList (($Arguments | ForEach-Object { Quote-ProcessArgument $_ }) -join ' ') -WorkingDirectory $Directory -WindowStyle Hidden -RedirectStandardOutput (Join-Path $RuntimeDirectory "$LogName.out.log") -RedirectStandardError (Join-Path $RuntimeDirectory "$LogName.err.log") -PassThru
     @{ id=$process.Id; startedAt=$process.StartTime.ToUniversalTime().ToString('o') }
 }
+function ConvertTo-ProcessRecord($Value) {
+    # Старые state-файлы писали PID числом; новые — объектом { id, startedAt }.
+    if (-not $Value) { return $null }
+    if ($Value -is [int] -or $Value -is [long] -or $Value -is [double] -or $Value -is [decimal] -or $Value -is [string]) {
+        return @{ id = [int]$Value }
+    }
+    return $Value
+}
 function Test-OwnedProcess($Record,[string]$Kind) {
     if (-not $Record -or -not $Record.id) { return $false }
     $process=Get-CimInstance Win32_Process -Filter "ProcessId=$($Record.id)" -ErrorAction SilentlyContinue
@@ -266,6 +274,8 @@ function Test-OwnedProcess($Record,[string]$Kind) {
     if ($Kind -eq 'api' -and $normal -notmatch 'uvicorn') { return $false }
     if ($Kind -eq 'csharp' -and $normal -notmatch 'Toir\.Api|toir-prof-csharp') { return $false }
     if ($Kind -eq 'web' -and $normal -notmatch 'vite|serve\.mjs') { return $false }
+    # Старые state-файлы писали только PID: владение подтверждено корнем и командой.
+    if (-not $Record.startedAt) { return $true }
     $expected=[DateTime]::Parse($Record.startedAt).ToUniversalTime()
     [Math]::Abs(($process.CreationDate.ToUniversalTime()-$expected).TotalSeconds) -lt 3
 }

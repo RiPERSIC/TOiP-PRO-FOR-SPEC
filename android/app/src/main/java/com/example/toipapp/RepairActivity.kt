@@ -350,8 +350,8 @@ class RepairActivity : AppCompatActivity() {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val report = input.text.toString().trim()
-                if (report.isEmpty() || report.length > 2000) {
-                    input.error = "Введите отчёт от 1 до 2000 символов"
+                if (report.isEmpty() || report.length > 5000) {
+                    input.error = "Введите отчёт от 1 до 5000 символов"
                 } else {
                     dialog.dismiss()
                     mutate { repo, current -> repo.complete(current, order.id, report) }

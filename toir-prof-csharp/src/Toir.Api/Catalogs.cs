@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace Toir.Api;
@@ -90,9 +91,37 @@ public static class Catalogs
         api.Map(g, "GET", "/equipment/{item_id}", EquipmentDetail);
         api.Map(g, "GET", "/equipment/{item_id}/documents", async c =>
         {
-            await Domain.Equipment(c, c.Id);
-            var rows = await c.Db.Query("SELECT id,equipment_id,title,body,created_by,created_at FROM equipment_documents WHERE equipment_id=$1 ORDER BY created_at DESC,id", c.Id);
-            return rows.Select(DocumentWire);
+            var equipment = await Domain.Equipment(c, c.Id);
+            // Python-версия отдаёт первым сформированный паспорт оборудования.
+            static string Field(Row row, string column, string title)
+            {
+                if (!row.TryGetValue(column, out var value) || value is null)
+                    return "";
+                var text = value switch
+                {
+                    DateOnly day => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    DateTime time => time.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? ""
+                };
+                return string.IsNullOrWhiteSpace(text) ? "" : $"{title}: {text}";
+            }
+            var passport = new
+            {
+                id = "passport-" + c.Id,
+                title = "Паспорт оборудования",
+                body = string.Join("\n", new[]
+                {
+                    Field(equipment, "name", "Оборудование"),
+                    Field(equipment, "model", "Модель"),
+                    Field(equipment, "inventory_number", "Инвентарный номер"),
+                    Field(equipment, "serial_number", "Заводской номер"),
+                    Field(equipment, "manufacturer", "Производитель"),
+                    Field(equipment, "commissioned_on", "Дата ввода")
+                }.Where(line => line.Length > 0)),
+                url = equipment.TryGetValue("passport_url", out var passportUrl) ? passportUrl : null
+            };
+            var rows = await c.Db.Query("SELECT id,equipment_id,title,body,created_by,created_at FROM equipment_documents WHERE equipment_id=$1 ORDER BY created_at,id", c.Id);
+            return new object[] { passport }.Concat(rows.Select(DocumentWire));
         });
         api.Map(g, "POST", "/equipment/{item_id}/documents", async c =>
         {

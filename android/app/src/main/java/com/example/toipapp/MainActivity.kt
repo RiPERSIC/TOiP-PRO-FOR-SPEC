@@ -42,7 +42,7 @@ class MainActivity : AppCompatActivity() {
             id=View.generateViewId(); hint="Адрес сервера API"
             inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             textSize=16f; minHeight=(56*resources.displayMetrics.density).toInt()
-            setText(savedInstanceState?.getString("api_url") ?: getSharedPreferences("api_settings",MODE_PRIVATE).getString("base_url","http://10.0.2.2:8000/api/v1"))
+            setText(savedInstanceState?.getString("api_url") ?: getSharedPreferences("api_settings",MODE_PRIVATE).getString("base_url","http://10.0.2.2:5188/api/v1"))
             contentDescription="Адрес сервера API"
         }
         endpointField=endpoint

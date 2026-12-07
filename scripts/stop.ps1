@@ -2,10 +2,13 @@
 $settings=Read-Settings
 if(Test-Path -LiteralPath $StatePath){
     $state=Get-Content -LiteralPath $StatePath -Raw | ConvertFrom-Json
-    if($state.root -ne $ProjectRoot){throw 'State-файл относится к другой папке. Процессы не остановлены.'}
-    Stop-OwnedProcess $state.csharp 'csharp'
-    Stop-OwnedProcess $state.web 'web'
-    Stop-OwnedProcess $state.api 'api'
+    if($state.root -and $state.root -ne $ProjectRoot){throw 'State-файл относится к другой папке. Процессы не остановлены.'}
+    # Старые state-файлы хранили PID числами и два web-процесса (mock/real).
+    Stop-OwnedProcess (ConvertTo-ProcessRecord $state.csharp) 'csharp'
+    Stop-OwnedProcess (ConvertTo-ProcessRecord $state.web) 'web'
+    Stop-OwnedProcess (ConvertTo-ProcessRecord $state.webMock) 'web'
+    Stop-OwnedProcess (ConvertTo-ProcessRecord $state.webReal) 'web'
+    Stop-OwnedProcess (ConvertTo-ProcessRecord $state.api) 'api'
     Remove-Item -LiteralPath $StatePath
 }
 $pgData=Join-Path $RuntimeDirectory 'postgres\pgdata'

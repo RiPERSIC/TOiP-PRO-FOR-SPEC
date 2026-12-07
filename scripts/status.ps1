@@ -2,7 +2,15 @@
 $settings=Read-Settings
 if(Test-Path -LiteralPath $StatePath){
     $state=Get-Content -LiteralPath $StatePath -Raw | ConvertFrom-Json
-    foreach($kind in @('api','csharp','web')){ Write-Host ("{0}: {1}" -f $kind, (Test-OwnedProcess $state.$kind $kind)) }
+    $entries=@(
+        @{Name='api';Record=(ConvertTo-ProcessRecord $state.api);Kind='api'},
+        @{Name='csharp';Record=(ConvertTo-ProcessRecord $state.csharp);Kind='csharp'},
+        @{Name='web';Record=(ConvertTo-ProcessRecord $state.web);Kind='web'}
+    )
+    # Старые state-файлы хранили два web-процесса (mock/real).
+    if($state.webMock){ $entries += @{Name='webMock';Record=(ConvertTo-ProcessRecord $state.webMock);Kind='web'} }
+    if($state.webReal){ $entries += @{Name='webReal';Record=(ConvertTo-ProcessRecord $state.webReal);Kind='web'} }
+    foreach($entry in $entries){ Write-Host ("{0}: {1}" -f $entry.Name, (Test-OwnedProcess $entry.Record $entry.Kind)) }
     if($state.csharpPort){ Write-Host ("csharp url: http://127.0.0.1:{0}/api/v1" -f $state.csharpPort) }
 }else{Write-Host 'API/Web: state-файл отсутствует.'}
 & (Join-Path $settings.pgBin 'pg_ctl.exe') -D (Join-Path $RuntimeDirectory 'postgres\pgdata') status

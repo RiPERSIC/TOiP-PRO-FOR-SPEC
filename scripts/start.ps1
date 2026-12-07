@@ -7,7 +7,11 @@ if(-not(Test-Path -LiteralPath $SettingsPath)) {
 $settings=Read-Settings
 if(Test-Path -LiteralPath $StatePath){
     $existing=Get-Content -LiteralPath $StatePath -Raw | ConvertFrom-Json
-    if((Test-OwnedProcess $existing.api 'api') -or (Test-OwnedProcess $existing.web 'web')){throw 'Проект уже запущен. Используйте status.cmd или stop.cmd.'}
+    if((Test-OwnedProcess (ConvertTo-ProcessRecord $existing.api) 'api') -or
+       (Test-OwnedProcess (ConvertTo-ProcessRecord $existing.web) 'web') -or
+       (Test-OwnedProcess (ConvertTo-ProcessRecord $existing.webMock) 'web') -or
+       (Test-OwnedProcess (ConvertTo-ProcessRecord $existing.webReal) 'web') -or
+       (Test-OwnedProcess (ConvertTo-ProcessRecord $existing.csharp) 'csharp')){throw 'Проект уже запущен. Используйте status.cmd или stop.cmd.'}
 }
 if(-not(Test-ProjectEnvironment $settings)){
     Write-Host 'Окружение относится к другому компьютеру. Выполняется автоматическая настройка...'
@@ -49,13 +53,24 @@ try {
     $started | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $StatePath -Encoding utf8
     Wait-Http "http://127.0.0.1:$($settings.apiPort)/health"
     Write-Host 'Запуск сайта...'
-    $env:VITE_API_URL=if($settings.apiPort -eq 8000){'/api/v1'}else{"http://127.0.0.1:$($settings.apiPort)/api/v1"}
+    # Веб всегда ходит на относительный /api/v1; прокси ведёт на Python API
+    # или на C# API при -WithCSharp.
+    $webApiPort=if($WithCSharp){$CSharpPort}else{$settings.apiPort}
+    $previousViteApiUrl=$env:VITE_API_URL
+    $previousViteProxyTarget=$env:VITE_PROXY_TARGET
+    $env:VITE_API_URL='/api/v1'
+    $env:VITE_PROXY_TARGET="http://127.0.0.1:$webApiPort"
     $webArguments=if(Test-Path -LiteralPath (Join-Path $WebDirectory 'dist\index.html')){
-        @((Join-Path $WebDirectory 'serve.mjs'),'--host',$WebHost,'--port',"$($settings.webPort)",'--api-port',"$($settings.apiPort)")
+        @((Join-Path $WebDirectory 'serve.mjs'),'--host',$WebHost,'--port',"$($settings.webPort)",'--api-port',"$webApiPort")
     }else{
         @((Join-Path $WebDirectory 'node_modules\vite\bin\vite.js'),'--host',$WebHost,'--port',"$($settings.webPort)",'--strictPort')
     }
-    $started.web=Start-OwnedProcess -Executable $settings.node -Arguments $webArguments -Directory $WebDirectory -LogName 'web'
+    try {
+        $started.web=Start-OwnedProcess -Executable $settings.node -Arguments $webArguments -Directory $WebDirectory -LogName 'web'
+    } finally {
+        $env:VITE_API_URL=$previousViteApiUrl
+        $env:VITE_PROXY_TARGET=$previousViteProxyTarget
+    }
     $started | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $StatePath -Encoding utf8
     Wait-Http "http://127.0.0.1:$($settings.webPort)/"
     if ($WithCSharp) {

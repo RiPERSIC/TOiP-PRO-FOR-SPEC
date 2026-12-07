@@ -165,7 +165,21 @@ class ApiRepairRepository(private val context: Context) : RepairRepository {
                 else {
                     val server=(ApiClient.request("GET","/work-orders/$id",session=session) as JSONObject).getJSONObject("workOrder")
                     if(type=="start" && server.getString("status") in setOf("in_progress","completed","closed")) server
-                    else ApiClient.request("POST","/work-orders/$id/$type",body,op.getString("id"),session=session)
+                    else if(type=="complete" && server.getString("status") in setOf("completed","closed") && server.optString("completionReport")==body.optString("report")) server
+                    else {
+                        if(type=="complete") {
+                            val serverStart=timestamp(server.optString("actualStart")); val clientEnd=timestamp(body.optString("actualEnd"))
+                            // C# records its own start time when actualStart was queued offline; omit an earlier end.
+                            if(serverStart!=null && clientEnd!=null && clientEnd<=serverStart) { body.remove("actualEnd"); op.put("body",body); save(session,state) }
+                        }
+                        try { ApiClient.request("POST","/work-orders/$id/$type",body,op.getString("id"),session=session) }
+                        catch(error: ApiException) {
+                            if(type!="complete" || error.status!=400 || !body.has("actualEnd") || error.message?.contains("время завершения")!=true) throw error
+                            // Server clock is ahead of the device: let the API use its own completion time.
+                            body.remove("actualEnd"); op.put("body",body); save(session,state)
+                            ApiClient.request("POST","/work-orders/$id/$type",body,op.getString("id"),session=session)
+                        }
+                    }
                 }
                 if(type=="photo") state.getJSONArray("photos").objects().firstOrNull { it.getString("id")==op.getString("id") }?.put("serverId",(result as JSONObject).getString("id"))
                 else if(!entries.objects().any { it !== op && it.getString("orderId")==id && it.getString("type") in setOf("start","complete") && it.getString("state")!="SYNCED" }) storeOrder(state,result as JSONObject)

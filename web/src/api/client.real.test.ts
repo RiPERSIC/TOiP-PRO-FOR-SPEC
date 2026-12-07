@@ -137,6 +137,29 @@ describe('api client · реальный транспорт', () => {
     expect(token.getRefreshToken()).toBe('refresh-2');
   });
 
+  it('не отправляет Content-Type без тела: C# API отвергает пустой JSON', async () => {
+    const headersSeen: Array<Record<string, string>> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        headersSeen.push((init?.headers ?? {}) as Record<string, string>);
+        return fakeResponse({ success: true, data: [], message: 'ok' });
+      }),
+    );
+
+    const { http } = await import('./client');
+    await http.get('/equipment');
+    await http.post('/notifications/read-all');
+    await http.del('/maintenance-schedule/SCH-001');
+
+    for (const headers of headersSeen) {
+      expect(headers['Content-Type']).toBeUndefined();
+    }
+
+    await http.post('/auth/login', { email: 'admin@toir-prof.ru', password: 'toir2027' });
+    expect(headersSeen.at(-1)?.['Content-Type']).toBe('application/json');
+  });
+
   it('при отказе refresh очищает access и refresh токены', async () => {
     vi.stubGlobal(
       'fetch',

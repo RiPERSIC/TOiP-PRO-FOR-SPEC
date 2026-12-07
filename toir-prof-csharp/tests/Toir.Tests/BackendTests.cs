@@ -347,6 +347,10 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
     public async Task ScheduleWorkflow()
     {
         var t = await Token("ivanov");
+        var detail = await Send("GET", "maintenance-schedule/SCH-005", token: t);
+        Assert.Equal("EQ-001", detail["data"]!["equipmentId"]!.GetValue<string>());
+        Assert.Equal("TO-1", detail["data"]!["maintenanceTypeId"]!.GetValue<string>());
+        await Send("GET", "maintenance-schedule/SCH-003", status: 404, token: t);
         await Send("POST", "maintenance-schedule/SCH-003/create-request", status: 404, token: t);
         var r = await Send("POST", "maintenance-schedule/SCH-005/create-request", status: 201, token: t);
         var id = r["data"]!["id"]!.ToString();
@@ -520,6 +524,10 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
         {
             durationHours = 3
         }, token: t);
+        var type = await Send("GET", "maintenance-types/" + mt, token: t);
+        Assert.Equal("Осмотр по факту", type["data"]!["name"]!.GetValue<string>());
+        Assert.Equal(3m, type["data"]!["durationHours"]!.GetValue<decimal>());
+        await Send("GET", "maintenance-types/UNKNOWN", status: 404, token: t);
         await Send("DELETE", "maintenance-types/" + mt, token: t);
         await Send("DELETE", "maintenance-types/TO-1", status: 409, token: t);
         var mat = (await Send("POST", "materials", new
@@ -676,7 +684,7 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
             foreach (var (method, _) in item!.AsObject())
                 if (new[] { "get", "post", "put", "delete", "patch" }.Contains(method))
                     Assert.Contains(registered, x => x.Method == method.ToUpperInvariant() && Normalize(x.Path) == Normalize(path[7..]));
-        Assert.Equal(62, registered.Count);
+        Assert.Equal(64, registered.Count);
     }
 }
 

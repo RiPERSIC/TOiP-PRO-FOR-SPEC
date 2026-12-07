@@ -410,6 +410,36 @@
           ]
         },
         {
+          "name": "GET /maintenance-types/{item_id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/maintenance-types/{{entityId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if ((pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  " const b = pm.response.json(); pm.test('Envelope', () => pm.expect(b).to.have.keys(...(b.success ? ['success','data','message'] : Object.keys(b))));",
+                  " if (b.success && b.data && b.data.accessToken) {pm.environment.set('accessToken', b.data.accessToken); pm.environment.set('refreshToken', b.data.refreshToken);}",
+                  " if (b.success && b.data && b.data.url) {pm.environment.set('exportToken',b.data.url.split('/').pop());}",
+                  " if (b.success && b.data && b.data.id) {pm.environment.set('entityId',b.data.id);}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "POST /maintenance-types",
           "request": {
             "method": "POST",
@@ -735,6 +765,36 @@
               }
             ],
             "url": "{{baseUrl}}/maintenance-schedule"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if ((pm.response.headers.get('Content-Type') || '').includes('application/json')) {",
+                  " const b = pm.response.json(); pm.test('Envelope', () => pm.expect(b).to.have.keys(...(b.success ? ['success','data','message'] : Object.keys(b))));",
+                  " if (b.success && b.data && b.data.accessToken) {pm.environment.set('accessToken', b.data.accessToken); pm.environment.set('refreshToken', b.data.refreshToken);}",
+                  " if (b.success && b.data && b.data.url) {pm.environment.set('exportToken',b.data.url.split('/').pop());}",
+                  " if (b.success && b.data && b.data.id) {pm.environment.set('entityId',b.data.id);}",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /maintenance-schedule/{item_id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/maintenance-schedule/{{entityId}}"
           },
           "event": [
             {

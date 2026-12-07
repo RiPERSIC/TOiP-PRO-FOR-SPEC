@@ -118,6 +118,11 @@ public static class Catalogs
             var rows = c.Q("isActive") is null ? await c.Db.Query("SELECT * FROM maintenance_types ORDER BY code") : await c.Db.Query("SELECT * FROM maintenance_types WHERE active=$1 ORDER BY code", Domain.Flag(c.Q("isActive")));
             return rows.Select(x => Wire.Of(x));
         });
+        api.Map(g, "GET", "/maintenance-types/{item_id}", async c =>
+        {
+            var row = await c.Db.One("SELECT * FROM maintenance_types WHERE id=$1", c.Id) ?? throw new ApiError(404, "Вид ТО не найден");
+            return Wire.Of(row);
+        });
         api.Map(g, "POST", "/maintenance-types", async c => { c.Require("admin", "engineer"); return Wire.Of(await c.Db.Insert("maintenance_types", TypeData(c.Body))); }, status: 201);
         api.Map(g, "PUT", "/maintenance-types/{item_id}", c => TypeUpdate(c, false));
         api.Map(g, "DELETE", "/maintenance-types/{item_id}", c => TypeUpdate(c, true));

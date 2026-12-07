@@ -12,6 +12,7 @@ public static class Schedules
         api.Map(g, "GET", "/maintenance-schedule", c => List(c, null));
         api.Map(g, "GET", "/maintenance-schedule/upcoming", c => List(c, "upcoming"));
         api.Map(g, "GET", "/maintenance-schedule/overdue", c => List(c, "overdue"));
+        api.Map(g, "GET", "/maintenance-schedule/{item_id}", Detail);
         api.Map(g, "POST", "/maintenance-schedule", c => Write(c, false), status: 201, idempotent: true);
         api.Map(g, "PUT", "/maintenance-schedule/{item_id}", c => Write(c, true));
         api.Map(g, "DELETE", "/maintenance-schedule/{item_id}", async c =>
@@ -35,6 +36,12 @@ public static class Schedules
         if (c.User.Str("role") == "brigade_member" && row.Str("brigade_id") != c.User.Str("brigade_id"))
             throw new ApiError(404, "Запись графика не найдена");
         return row;
+    }
+    private static async Task<object?> Detail(Call c)
+    {
+        await Get(c);
+        var row = await c.Db.One(Select + " " + Join + " WHERE sc.id=$1", c.Id) ?? throw new ApiError(404, "Запись графика не найдена");
+        return Wire.Of(row, "schedule");
     }
     private static async Task<object?> Write(Call c, bool edit)
     {

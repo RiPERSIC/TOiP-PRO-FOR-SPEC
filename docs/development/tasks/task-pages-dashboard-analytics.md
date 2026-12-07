@@ -1,6 +1,6 @@
 # Задача: экраны «Дашборд» и «Аналитика» (веб-клиент ТОиР-Проф)
 
-Сначала прочитай: web/CONTEXT.md, web/src/types.ts, web/src/components/ui/index.ts (реальные сигнатуры UI-кита), web/src/store/auth.tsx, web/src/routes.ts, web/src/api/mock/index.ts (список эндпоинтов и данные).
+Сначала прочитай: docs/development/CONTEXT.md, web/src/types.ts, web/src/components/ui/index.ts (реальные сигнатуры UI-кита), web/src/store/auth.tsx, web/src/routes.ts, web/src/api/mock/index.ts (список эндпоинтов и данные).
 
 Создай ТОЛЬКО эти файлы:
 - src/pages/dashboard/DashboardPage.tsx + dashboard.css

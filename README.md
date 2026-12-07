@@ -1,31 +1,309 @@
 # ТОиР-Проф
 
-Единая система: сайт, Android-приложение бригады, Windows-приложение мастера на Rust и общий FastAPI/PostgreSQL API. Рабочие клиенты используют реальные серверные данные; оформление согласовано со стилем сайта.
+Учебный стенд системы управления техническим обслуживанием и ремонтами (ТОиР)
+АО «Приволжский машиностроительный завод». В одном каталоге собраны веб-клиент,
+REST API на FastAPI, Windows-клиент мастера на Rust, Android-клиент бригады,
+переносимая база PostgreSQL с демо-данными, дампы и скрипты локального запуска.
+Docker и права администратора для основного сценария не нужны.
 
-**Полное руководство: [РУКОВОДСТВО.md](РУКОВОДСТВО.md)**
+> Переписывание backend и desktop-клиента на C# ведётся в ветке `csharp-backend`
+> (pull request #1). В `main` этих каталогов пока нет; развёртывание копирует их,
+> если они появятся в рабочей копии.
 
-## Быстрый запуск
+## Состав репозитория
 
-1. Запустите setup.cmd — создаются отдельная рабочая база, схема и администратор. Данные организаций и заявки автоматически не заполняются.
-2. Откройте runtime/first-login.txt для первого входа. Этот файл и runtime/.env не входят в Git.
-3. Запустите start.cmd и откройте http://localhost:5173. API: http://127.0.0.1:8000/api/v1.
-4. В Windows-клиенте войдите администратором, создайте цех, бригаду, сотрудников и оборудование. Назначьте бригадира.
-5. Android подключается к тому же API. Для телефона используйте start.cmd -ApiHost 0.0.0.0 и LAN-IP компьютера; для эмулятора — http://10.0.2.2:8000/api/v1.
+| Путь | Назначение |
+|---|---|
+| `web/` | React 18 + TypeScript + Vite 5, mock- и real-режимы |
+| `windows/` | Rust/egui — рабочее место мастера: заявки, справочники, приёмка, отчёты |
+| `android/` | Kotlin/XML — клиент бригады: заявки, фото, очередь операций |
+| `toir-prof-backend/` | FastAPI, SQL, тесты, Docker-конфигурация |
+| `database/` | схема, сиды, функции, триггеры, переносимые дампы |
+| `docs/` | требования, отчёты, материалы разработки, архив |
+| `scripts/` | bootstrap, start, status, stop, deploy |
+| `runtime/` | локальный PostgreSQL и состояние процессов; создаётся автоматически, в git не входит |
+| `start.cmd`, `stop.cmd`, `setup.cmd`, `status.cmd`, `backup.cmd`, `test-account.cmd` | обёртки для запуска из Проводника |
 
-status.cmd — состояние, stop.cmd — остановка, backup.cmd — резервная копия базы. Скрипты управляют только процессами и кластером этой установки.
+Каталог `runtime/` появляется после первого запуска. В нём лежат бинарники
+портативного PostgreSQL 17.6, кластер `pgdata`, логи и `processes.json`; этот
+каталог намеренно исключён из git.
 
-## Структура
+## Требования
 
-- android/ — Kotlin/XML клиент бригады, фото и очередь реальных операций.
-- windows/ — Rust/egui клиент мастера, справочники, заявки, приёмка и отчёты.
-- web/ — React/Vite сайт; production-сборка обслуживается web/serve.mjs без npm-зависимостей.
-- toir-prof-backend/ — API, роли, миграции, загрузка фото и документы.
-- database/ — SQL и исходные архивы базы.
-- scripts/ — настройка, запуск, остановка, резервное копирование.
-- artifacts/ — готовые APK и EXE в локальной поставке; бинарники не коммитятся.
+- Windows 10/11 x64.
+- PowerShell 5.1+ (входит в Windows).
+- Python 3.13+ — проверено на 3.13.17; `bootstrap.ps1` допускает 3.11+,
+  Docker-образ использует Python 3.14.
+- Node.js 20+ и npm — проверено на Node.js 24.22.3 / npm 12.0.2.
+- PostgreSQL 17.x; портативный PostgreSQL 17.6 скачивается автоматически при
+  первом запуске (около 314 МБ).
+- `curl.exe` и `tar.exe` из Windows 10/11.
+- Для Docker-варианта backend — Docker Desktop с Linux containers.
+- Для Windows-клиента — Rust stable (edition 2024) и MSVC/Windows SDK.
+- Для Android-клиента — Android Studio, JDK 25 и SDK 37.
+- .NET 10 нужен только для C#-ветки `csharp-backend`; для `main` не требуется.
 
-Из Git потребуются Python 3.13+, PostgreSQL 17+ и Node.js LTS с npm для сборки сайта. Android собирается через Android Studio либо android/build-prototype.ps1 (JDK25, SDK37). Windows: cargo build --release --locked, Rust stable/edition2024. В локальной папке TOIR-PRO на рабочем столе уже положены APK, EXE, собранный сайт и компоненты запуска.
+## Быстрый старт
 
-Новые таблицы фото/документов и руководитель бригады добавляются миграцией002. Старые данные не удаляются. Мастер принимает завершённую Android-заявку через общий API; фотографии сохраняются в PostgreSQL. Сессии клиентов используют реальные серверные access/refresh tokens.
+Из корня проекта:
 
-Подробности: [Android](android/README.md), [Windows](windows/README.md), [Web](web/README.md), [Android API](toir-prof-backend/docs/ANDROID.md).
+```powershell
+.\setup.cmd   # необязательно: подготовить окружение без запуска
+.\start.cmd   # подготовить (если нужно) и запустить весь стенд
+```
+
+`start.cmd` сам вызывает `scripts\bootstrap.ps1`, поэтому отдельный `setup.cmd`
+нужен только для подготовки окружения без запуска. Первый запуск создаёт
+`toir-prof-backend\.env`, Python venv, устанавливает npm-зависимости, скачивает
+портативный PostgreSQL 17.6, инициализирует кластер и загружает демо-данные.
+Нужен интернет; повторные запуски используют готовое окружение.
+
+После запуска доступны:
+
+| Адрес | Что это |
+|---|---|
+| <http://localhost:5173> | веб-клиент в mock-режиме, реальный API не нужен |
+| <http://localhost:5174> | веб-клиент с FastAPI и PostgreSQL |
+| <http://127.0.0.1:8000/api/v1> | базовый URL API |
+| <http://127.0.0.1:8000/docs> | Swagger UI |
+| <http://127.0.0.1:8000/health> | проверка здоровья API |
+
+При первом запуске создаётся администратор `admin@toir-prof.ru` со случайным
+паролем; логин и пароль записываются в `runtime/first-login.txt`. Файл не входит
+в git — откройте его перед первым входом.
+
+Для проверки клиентов есть отдельная тестовая учётка `test@toir-prof.ru` /
+`Test12345678!`. Команда `test-account.cmd` создаёт её, сбрасывает пароль и
+записывает актуальные данные в `runtime/test-login.txt`.
+
+Демонстрационные пользователи из [`docs/development/TEST-ACCOUNT.md`](docs/development/TEST-ACCOUNT.md)
+(`admin`, `ivanov`, `kuznetsov` и другие с паролем `toir2027`) существуют только
+в базе с загруженными демо-данными, а не в чистой установке через `setup.cmd`.
+
+Только один режим:
+
+```powershell
+.\scripts\start.ps1 -Mode mock   # только 5173
+.\scripts\start.ps1 -Mode real   # только 5174
+```
+
+Состояние, остановка и логи:
+
+```powershell
+.\status.cmd
+.\stop.cmd
+```
+
+- Логи API и веб-клиентов: `toir-prof-backend\.local\api.log`,
+  `web-mock.log`, `web-real.log`.
+- Лог PostgreSQL: `runtime\postgres\postgres.log`.
+- Порты: PostgreSQL `55432`, API `8000`, mock-web `5173`, real-web `5174`.
+
+## База данных
+
+Портативный кластер работает на `127.0.0.1:55432`; роль приложения — `toir`,
+пароль `toir-local`, базы `toir` (рабочая) и `toir_test` (только для тестов).
+Аутентификация `trust` допустима только для localhost и учебного стенда.
+
+В `database/` лежат:
+
+- `toir_full.sql` — схема и данные в plain SQL;
+- `toir.dump` — архив для `pg_restore`;
+- `toir_schema.sql`, `toir_data.sql` — схема и данные раздельно;
+- `sql/` — исходные `schema.sql`, `seed.sql`, `functions.sql`, `triggers.sql`,
+  `procedures.sql`;
+- `row-counts.csv` — контрольные количества строк.
+
+Восстановление, проверка и перенос описаны в [`database/README.md`](database/README.md).
+Не восстанавливайте дамп поверх рабочей `toir` без резервной копии.
+
+## Проверки
+
+### Backend
+
+Нужна запущенная PostgreSQL и отдельная тестовая база, имя которой начинается
+с `toir_test`. Рабочую `toir` указывать нельзя — тесты очищают базу:
+
+```powershell
+cd toir-prof-backend
+$env:TEST_DATABASE_URL = 'postgresql://USER:PASSWORD@127.0.0.1:55432/toir_test_local'
+.\.venv\Scripts\python.exe -m pytest --tb=short
+```
+
+Актуальный прогон: `58 passed, 1 warning` (предупреждение Starlette об `httpx`).
+Подробности и пример строки подключения — в
+[`toir-prof-backend/README.md`](toir-prof-backend/README.md#проверки).
+
+Docker-вариант:
+
+```powershell
+cd toir-prof-backend
+docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from tests
+docker compose -f docker-compose.test.yml down
+```
+
+### Веб-клиент
+
+```powershell
+cd web
+npm.cmd test
+npm.cmd run typecheck
+npm.cmd run build
+```
+
+Актуальный прогон: `72 passed` в 12 файлах; `typecheck` и production-сборка
+проходят, результат сборки — `web/dist`.
+
+### Windows-клиент (Rust)
+
+```powershell
+cd windows
+cargo test --locked
+cargo build --release --locked
+```
+
+Результат сборки — `windows\target\release\toir-prof.exe`.
+
+### Android-клиент
+
+```powershell
+cd android
+.\build-prototype.ps1            # APK: app\build\outputs\apk\debug\app-debug.apk
+.\build-prototype.ps1 -DeviceTests
+```
+
+Локальные unit-тесты лежат в `android/app/src/test`, instrumentation — в
+`android/app/src/androidTest`. Нужны JDK 25 и SDK 37.
+
+## Развёртывание
+
+Скрипт собирает переносимый снимок проекта в `artifacts/deploy`:
+
+```powershell
+.\scripts\deploy.cmd
+```
+
+Эквивалентный вызов PowerShell с параметрами:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy.ps1 `
+  -TargetDir artifacts\deploy -ApiPort 8000
+```
+
+| Параметр | По умолчанию | Назначение |
+|---|---|---|
+| `-TargetDir` | `artifacts\deploy` | каталог результата; относительный путь считается от корня проекта |
+| `-ApiPort` | `8000` | порт API, встраиваемый в production-сборку web как `http://localhost:<port>/api/v1` |
+| `-SkipWebBuild` | выкл. | использовать существующий `web/dist`, не собирать заново |
+| `-SkipTests` | выкл. | не запускать тесты backend и web |
+| `-Zip` | выкл. | дополнительно упаковать результат в zip рядом с `TargetDir` |
+
+Что делает скрипт:
+
+1. Проверяет путь и не даёт удалить что-либо за пределами `TargetDir`.
+2. Если не указан `-SkipTests`, запускает `pytest` (при доступной тестовой БД) и
+   `npm.cmd test`.
+3. Если не указан `-SkipWebBuild`, собирает web с `VITE_USE_MOCK=false` и
+   `VITE_API_URL=http://localhost:<ApiPort>/api/v1`.
+4. Копирует backend без `.venv`, `.env`, `.local`, кэшей и логов; production-сборку
+   web; SQL-схему и сиды; скрипты; корневой README.
+5. Копирует `windows/`, `android/`, `desktop-csharp/`, `backend-csharp/`, если
+   такие каталоги есть; отсутствующие пропускает с предупреждением.
+6. Пишет `DEPLOY-INFO.txt` и маркер `.toir-deploy`, при `-Zip` создаёт архив.
+
+Структура результата:
+
+```text
+artifacts\deploy\
+  toir-prof-backend\   FastAPI, SQL, тесты, docs
+  web\                 production-сборка Vite
+  database\            schema.sql, seed.sql, functions.sql, triggers.sql, procedures.sql
+  scripts\             bootstrap/start/status/stop/deploy
+  README.md
+  DEPLOY-INFO.txt
+```
+
+Не копируются: `runtime/`, `.env`, `.venv`, `node_modules`, дампы рабочей БД,
+логи и секреты. Повторный запуск идемпотентен: скрипт пересоздаёт только свои
+подкаталоги. Если `TargetDir` не пуст и не помечен `.toir-deploy`, скрипт
+остановится и попросит выбрать пустой каталог.
+
+Deploy-снимок — это не установщик. Backend в нём требует Python-окружения и
+PostgreSQL, а `web/` — статическая сборка. Для локального стенда запускайте
+`start.cmd` из исходного репозитория.
+
+## Резервная копия
+
+Рабочая база доступна через портативный `pg_dump`:
+
+```powershell
+$bin = '.\runtime\postgres\pgsql\bin'
+New-Item -ItemType Directory -Force .\artifacts\backups | Out-Null
+& "$bin\pg_dump.exe" -h 127.0.0.1 -p 55432 -U toir -Fc `
+  -f ".\artifacts\backups\toir-$(Get-Date -Format yyyyMMdd-HHmmss).dump" toir
+```
+
+Каталог `artifacts/` исключён из git. Готовые переносимые дампы также лежат в
+`database/`; не заменяйте ими рабочую базу без проверки.
+
+## Диагностика
+
+**Порт занят.** `start.ps1` проверяет `8000`, `5173`, `5174` и завершается с
+ошибкой, если порт слушает другой процесс. Посмотрите `.\status.cmd`, остановите
+стенд `.\stop.cmd` или найдите процесс:
+
+```powershell
+Get-NetTCPConnection -LocalPort 8000 -State Listen |
+  Select-Object LocalAddress, LocalPort, OwningProcess
+```
+
+**PostgreSQL не запускается.** Проверьте `runtime\postgres\postgres.log` и статус:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\toir-prof-backend\scripts\dev-db.ps1 status
+```
+
+Проект должен лежать в ASCII-пути без кириллицы; иначе передайте `-PgRoot` в
+`dev-db.ps1`. Если архив PostgreSQL повреждён, удалите
+`runtime\postgresql-17.6-1-windows-x64-binaries.zip` и повторите `setup.cmd`.
+
+**Python или venv.** Проверьте `python --version` (нужен 3.13+). Если venv
+повреждён, удалите `toir-prof-backend\.venv` и снова запустите `setup.cmd`.
+
+**Node.js и web.** Нужен Node.js 20+. Если сборка падает из-за зависимостей:
+
+```powershell
+cd web
+npm.cmd install
+npm.cmd run build
+```
+
+**API не отвечает.** Проверьте `http://127.0.0.1:8000/health`, лог
+`toir-prof-backend\.local\api.log` и переменную `VITE_API_URL`. Для real-режима
+открывайте `http://localhost:5174`, для mock — `http://localhost:5173`. При
+запросах с другого origin backend должен разрешать его в `CORS_ORIGINS`.
+
+**Первый запуск долгий.** Скачивание PostgreSQL 17.6 (~314 МБ) и установка
+зависимостей требуют интернета и нескольких минут. Это происходит один раз.
+
+**PowerShell не запускает `.ps1`.** Обёртки `.cmd` уже используют
+`-ExecutionPolicy Bypass`; при прямом вызове скрипта добавьте этот параметр.
+
+## Документация
+
+- [`docs/README.md`](docs/README.md) — индекс требований, отчётов, разработки и архива.
+- [`toir-prof-backend/README.md`](toir-prof-backend/README.md) — API, роли, бизнес-правила.
+- [`toir-prof-backend/docs/LOCAL-WINDOWS.md`](toir-prof-backend/docs/LOCAL-WINDOWS.md) — запуск без Docker.
+- [`toir-prof-backend/docs/DATABASE.md`](toir-prof-backend/docs/DATABASE.md) — схема и ограничения БД.
+- [`web/README.md`](web/README.md) — веб-клиент, mock/real, печать и экспорт.
+- [`database/README.md`](database/README.md) — дампы и восстановление.
+
+## Ограничения
+
+- Стенд учебный: пароль `toir-local`, `trust`-аутентификация PostgreSQL и
+  демонстрационные учётные записи допустимы только для localhost.
+- Обновление данных в web — polling (60 с на дашборде); WebSocket/SSE не реализован.
+- Docker-конфигурация включена, но основной локальный путь — портативный
+  PostgreSQL без Docker.
+- C# backend и Avalonia desktop находятся в ветке `csharp-backend` (PR #1) и не
+  входят в `main`.

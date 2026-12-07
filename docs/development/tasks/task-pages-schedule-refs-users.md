@@ -1,6 +1,6 @@
 # Задача: экраны «График ТО», «Справочники», «Пользователи»
 
-Сначала прочитай: web/CONTEXT.md, web/src/types.ts, web/src/components/ui/index.ts, web/src/store/auth.tsx, web/src/routes.ts, web/src/api/mock/index.ts.
+Сначала прочитай: docs/development/CONTEXT.md, web/src/types.ts, web/src/components/ui/index.ts, web/src/store/auth.tsx, web/src/routes.ts, web/src/api/mock/index.ts.
 
 Создай ТОЛЬКО:
 - src/pages/schedule/SchedulePage.tsx, schedule.css, components/*

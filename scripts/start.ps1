@@ -1,5 +1,9 @@
 ﻿param([string]$ApiHost='127.0.0.1',[string]$WebHost='127.0.0.1')
 . (Join-Path $PSScriptRoot 'common.ps1')
+if(-not(Test-Path -LiteralPath $SettingsPath)) {
+    & (Join-Path $PSScriptRoot 'bootstrap.ps1')
+    if($LASTEXITCODE -ne 0){throw 'Не удалось подготовить окружение.'}
+}
 $settings=Read-Settings
 Write-Host 'Проверка конфигурации и портов...'
 if(Test-Path -LiteralPath $StatePath){

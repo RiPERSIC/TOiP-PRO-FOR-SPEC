@@ -1,0 +1,155 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Toir.Prof.Desktop.ViewModels"
+             xmlns:models="using:Toir.Prof.Desktop.Models"
+             x:Class="Toir.Prof.Desktop.Views.DashboardView"
+             x:DataType="vm:DashboardViewModel">
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="16">
+
+      <ItemsControl ItemsSource="{Binding Kpis}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:KpiCard">
+            <Border Classes="card" Width="248" Height="104" Margin="0,0,12,12">
+              <Grid RowDefinitions="Auto,*,Auto">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding Title}" Classes="caption" />
+                  <Border Grid.Column="1" Width="8" Height="8" CornerRadius="4"
+                          Background="{StaticResource DangerBrush}" IsVisible="{Binding Alarm}" />
+                </Grid>
+                <TextBlock Grid.Row="1" Text="{Binding Value}" FontSize="26" FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Row="2" Text="{Binding Hint}" Classes="caption" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Grid ColumnDefinitions="1.55*,1*" ColumnSpacing="16">
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="h2" Text="Динамика за 30 дней" />
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Border Width="10" Height="10" CornerRadius="2" Background="{StaticResource ChartCreatedBrush}" />
+                  <TextBlock Classes="caption" Text="Создано" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Border Width="10" Height="10" CornerRadius="2" Background="{StaticResource ChartCompletedBrush}" />
+                  <TextBlock Classes="caption" Text="Выполнено" />
+                </StackPanel>
+              </StackPanel>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Dynamics}" Height="150">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Orientation="Horizontal" Spacing="0" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DynamicsBar">
+                  <StackPanel Width="20" VerticalAlignment="Bottom" ToolTip.Tip="{Binding Tooltip}">
+                    <Grid Height="112">
+                      <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Bottom"
+                                  HorizontalAlignment="Center">
+                        <Border Width="6" Height="{Binding CreatedHeight}" CornerRadius="2,2,0,0"
+                                Background="{StaticResource ChartCreatedBrush}" VerticalAlignment="Bottom" />
+                        <Border Width="6" Height="{Binding CompletedHeight}" CornerRadius="2,2,0,0"
+                                Background="{StaticResource ChartCompletedBrush}" VerticalAlignment="Bottom" />
+                      </StackPanel>
+                    </Grid>
+                    <TextBlock Text="{Binding Label}" FontSize="9" Foreground="{StaticResource FaintBrush}"
+                               HorizontalAlignment="Center" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="Нарушения" />
+            <TextBlock Classes="caption" Text="Просроченные заявки и ТО, требующие внимания" />
+            <ItemsControl ItemsSource="{Binding Violations}" x:CompileBindings="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="ghost small" HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Left"
+                          Margin="0,1"
+                          Command="{Binding $parent[UserControl].DataContext.OpenViolationCommand}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding Text}" FontSize="12" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding KindLabel}" FontSize="10" Foreground="{StaticResource MutedBrush}" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="caption" Text="Нарушений нет" IsVisible="{Binding !HasViolations}" />
+            <Border Classes="separator" />
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="h3" Text="Простои оборудования" />
+              <Button Grid.Column="1" Classes="ghost small" Content="График ТО"
+                      Command="{Binding OpenScheduleCommand}" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding DowntimeTop}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="models:DowntimeTopItem">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+                    <TextBlock Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="1" Text="{Binding Hours, StringFormat='{}{0:0.#} ч'}"
+                               FontSize="12" FontWeight="SemiBold" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="caption" Text="Нет данных о простоях" IsVisible="{Binding !HasDowntime}" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="h2" Text="Последние заявки" />
+            <Button Grid.Column="1" Classes="ghost small" Content="Все заявки"
+                    Command="{Binding OpenOrdersCommand}" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding RecentOrders}" x:CompileBindings="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Padding="8,7" Margin="0,1"
+                        Command="{Binding $parent[UserControl].DataContext.OpenOrderCommand}"
+                        CommandParameter="{Binding}">
+                  <Grid ColumnDefinitions="120,*,130,120,110">
+                    <TextBlock Text="{Binding Number}" FontWeight="SemiBold" FontSize="12" />
+                    <TextBlock Grid.Column="1" Text="{Binding EquipmentLabel}" FontSize="12"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" Text="{Binding StatusLabel}" FontSize="12"
+                               Foreground="{StaticResource AccentBrush}" />
+                    <TextBlock Grid.Column="3" Text="{Binding PriorityLabel}" FontSize="12" />
+                    <TextBlock Grid.Column="4" Text="{Binding PlannedEnd, StringFormat='{}{0:dd.MM HH:mm}'}"
+                               FontSize="12" Foreground="{StaticResource MutedBrush}" />
+                  </Grid>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="caption" Text="Заявок пока нет" IsVisible="{Binding !HasRecentOrders}" />
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

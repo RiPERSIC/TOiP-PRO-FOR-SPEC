@@ -1,0 +1,82 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Toir.Prof.Desktop.ViewModels"
+        xmlns:models="using:Toir.Prof.Desktop.Models"
+        x:Class="Toir.Prof.Desktop.Views.CompleteDialog"
+        x:DataType="vm:CompleteDialogViewModel"
+        Title="Завершение заявки"
+        Width="640" Height="720"
+        MinHeight="520"
+        CanResize="True"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+  <Grid RowDefinitions="Auto,*,Auto" Margin="22" RowSpacing="12">
+
+    <StackPanel Spacing="4">
+      <TextBlock Classes="h2" Text="Завершение работ" />
+      <TextBlock Text="{Binding OrderNumber, StringFormat='Заявка {0}'}" Classes="caption" />
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="12">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Отчёт о выполнении *" FontWeight="SemiBold" FontSize="12" />
+          <TextBox Text="{Binding Report}" AcceptsReturn="True" MinHeight="110" TextWrapping="Wrap"
+                   Watermark="Опишите выполненные работы, заменённые узлы и результат проверки" />
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+          <TextBlock Text="Фактическое окончание" FontWeight="SemiBold" FontSize="12" />
+          <TextBox Text="{Binding ActualEndText}" Watermark="ДД.ММ.ГГГГ ЧЧ:ММ (пусто — текущее время)" />
+          <TextBlock Classes="caption" Text="Необязательно. Время указывается в московском часовом поясе." />
+        </StackPanel>
+
+        <Border Classes="separator" />
+
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="h3" Text="Списанные материалы" />
+            <TextBlock Classes="caption" Text="Строки с одинаковым материалом будут агрегированы сервером." />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="small" Content="Добавить материал"
+                  Command="{Binding AddMaterialCommand}" IsVisible="{Binding CanAddMaterial}" />
+        </Grid>
+
+        <ItemsControl ItemsSource="{Binding Materials}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CompleteMaterialRow">
+              <Grid ColumnDefinitions="*,110,Auto" ColumnSpacing="8" Margin="0,0,0,6">
+                <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedOption}"
+                          HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="models:ChoiceOption">
+                      <TextBlock Text="{Binding Label}" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBox Grid.Column="1" Text="{Binding Quantity}" Watermark="Кол-во" />
+                <Button Grid.Column="2" Classes="ghost small" Content="Удалить"
+                        Command="{Binding $parent[Window].DataContext.RemoveMaterialCommand}"
+                        CommandParameter="{Binding}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Classes="caption" Text="Материалы не добавлены" IsVisible="{Binding !CanAddMaterial}" />
+
+        <Border IsVisible="{Binding HasError}" Background="{StaticResource DangerSoftBrush}"
+                CornerRadius="8" Padding="12,9">
+          <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource DangerBrush}" FontSize="12" />
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="Отмена" Command="{Binding CancelCommand}" />
+      <Button Classes="primary" Content="Завершить работы" Command="{Binding SubmitCommand}"
+              IsEnabled="{Binding IsNotBusy}" />
+    </StackPanel>
+  </Grid>
+</Window>

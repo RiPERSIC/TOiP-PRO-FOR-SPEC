@@ -1,0 +1,91 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Toir.Prof.Desktop.ViewModels"
+        x:Class="Toir.Prof.Desktop.Views.MainWindow"
+        x:DataType="vm:ShellViewModel"
+        Title="ТОиР-Проф — рабочее место мастера"
+        Width="1320" Height="840"
+        MinWidth="1120" MinHeight="700"
+        WindowStartupLocation="CenterScreen">
+
+  <Grid ColumnDefinitions="252,*">
+    <Border Background="{StaticResource SidebarBrush}">
+      <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="16,22,16,18">
+        <StackPanel Spacing="3">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Border Width="34" Height="34" CornerRadius="8" Background="#C9A227">
+              <TextBlock Text="Т" Foreground="#142C3F" FontWeight="Bold" FontSize="18"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="ТОиР-Проф" Foreground="White" FontSize="18" FontWeight="Bold" />
+              <TextBlock Text="рабочее место" Foreground="{StaticResource SidebarMutedBrush}" FontSize="11" />
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="{StaticResource SidebarHoverBrush}" CornerRadius="10" Padding="12" Margin="0,20,0,14">
+          <Grid ColumnDefinitions="Auto,*">
+            <Border Width="38" Height="38" CornerRadius="19" Background="#2E5570">
+              <TextBlock Text="{Binding Initials}" Foreground="White" FontWeight="SemiBold"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="1" VerticalAlignment="Center">
+              <TextBlock Text="{Binding UserName}" Foreground="White" FontSize="13" FontWeight="SemiBold"
+                         TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding RoleLabel}" Foreground="{StaticResource SidebarMutedBrush}" FontSize="11" />
+              <TextBlock Text="{Binding WorkshopLabel}" Foreground="{StaticResource SidebarMutedBrush}" FontSize="11"
+                         TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+          <ItemsControl ItemsSource="{Binding MenuItems}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MenuItemViewModel">
+                <Button Classes="nav" Classes.selected="{Binding IsSelected}"
+                        IsVisible="{Binding IsVisible}"
+                        Command="{Binding OpenCommand}"
+                        Content="{Binding Label}"
+                        Margin="0,1" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="3" Spacing="8" Margin="0,14,0,0">
+          <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding IsBusy}" />
+          <Button Classes="nav" Command="{Binding LogoutCommand}" Content="Выйти из системы" />
+          <TextBlock Text="{Binding AppVersion, StringFormat='Версия {0}'}" Foreground="{StaticResource SidebarMutedBrush}"
+                     FontSize="10" Margin="16,0,0,0" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Column="1" RowDefinitions="64,Auto,*">
+      <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}"
+              BorderThickness="0,0,0,1" Padding="26,0">
+        <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
+          <TextBlock Text="{Binding PageTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <Border Grid.Column="1" Classes="pill" Margin="12,0" VerticalAlignment="Center"
+                  Background="{StaticResource SurfaceAltBrush}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Border Width="7" Height="7" CornerRadius="4" VerticalAlignment="Center"
+                      Background="{Binding ConnectionBrush}" />
+              <TextBlock Text="{Binding ConnectionLabel}" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+            </StackPanel>
+          </Border>
+          <Button Grid.Column="2" Classes="ghost" Command="{Binding RefreshCommand}" Content="Обновить" />
+        </Grid>
+      </Border>
+
+      <Border Grid.Row="1" IsVisible="{Binding HasError}" Background="{StaticResource DangerSoftBrush}"
+              Padding="26,9" BorderBrush="#F4B8B3" BorderThickness="0,0,0,1">
+        <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource DangerBrush}" FontSize="12" />
+      </Border>
+
+      <ContentControl Grid.Row="2" Content="{Binding CurrentPage}" Margin="26,20,26,22" />
+    </Grid>
+  </Grid>
+</Window>

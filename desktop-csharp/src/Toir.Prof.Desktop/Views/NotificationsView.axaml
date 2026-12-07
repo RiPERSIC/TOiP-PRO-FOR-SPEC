@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Toir.Prof.Desktop.ViewModels"
+             x:Class="Toir.Prof.Desktop.Views.NotificationsView"
+             x:DataType="vm:NotificationsViewModel">
+
+  <Grid RowDefinitions="Auto,*" RowSpacing="12">
+
+    <Border Classes="card flat" Padding="14">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="2">
+          <TextBlock Classes="h2" Text="Уведомления" />
+          <TextBlock Text="{Binding CountLabel}" Classes="caption" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Classes="small" Content="Только непрочитанные" Command="{Binding ToggleUnreadCommand}" />
+          <Button Classes="ghost small" Content="Прочитать все" Command="{Binding MarkAllCommand}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+      <ItemsControl ItemsSource="{Binding Items}" x:CompileBindings="False">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Border Classes="card flat" Padding="14" Margin="0,0,0,8">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <Border Width="9" Height="9" CornerRadius="5" Background="{StaticResource AccentBrush}"
+                        VerticalAlignment="Top" Margin="0,5,10,0" IsVisible="{Binding !IsRead}" />
+                <StackPanel Grid.Column="1" Spacing="3">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" />
+                    <TextBlock Text="{Binding SeverityLabel}" FontSize="10"
+                               Foreground="{StaticResource WarningBrush}" />
+                  </StackPanel>
+                  <TextBlock Text="{Binding Body}" FontSize="12" />
+                  <TextBlock Text="{Binding CreatedLabel}" Classes="caption" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
+                  <Button Classes="ghost small" Content="Открыть"
+                          Command="{Binding $parent[UserControl].DataContext.OpenCommand}"
+                          CommandParameter="{Binding}" />
+                  <Button Classes="ghost small" Content="Прочитано"
+                          Command="{Binding $parent[UserControl].DataContext.MarkReadCommand}"
+                          CommandParameter="{Binding}" IsVisible="{Binding !IsRead}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <Border Grid.Row="1" Background="{StaticResource SurfaceBrush}" IsVisible="{Binding IsEmpty}"
+            CornerRadius="10" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock Classes="muted" Text="Уведомлений нет." />
+    </Border>
+  </Grid>
+</UserControl>

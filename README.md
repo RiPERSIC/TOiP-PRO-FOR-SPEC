@@ -6,9 +6,9 @@ REST API на FastAPI, Windows-клиент мастера на Rust, Android-к
 переносимая база PostgreSQL с демо-данными, дампы и скрипты локального запуска.
 Docker и права администратора для основного сценария не нужны.
 
-> Переписывание backend и desktop-клиента на C# ведётся в ветке `csharp-backend`
-> (pull request #1). В `main` этих каталогов пока нет; развёртывание копирует их,
-> если они появятся в рабочей копии.
+> Кроме Python-backend в репозитории есть C#-реализация: `toir-prof-csharp/`
+> (ASP.NET Core) и `desktop-csharp/` (Avalonia). Обе используют общий контракт
+> `/api/v1`, но отдельную базу `toir_csharp`, и не мешают Python-стенду.
 
 ## Состав репозитория
 
@@ -17,6 +17,8 @@ Docker и права администратора для основного сц
 | `web/` | React 18 + TypeScript + Vite 5, mock- и real-режимы |
 | `windows/` | Rust/egui — рабочее место мастера: заявки, справочники, приёмка, отчёты |
 | `android/` | Kotlin/XML — клиент бригады: заявки, фото, очередь операций |
+| `desktop-csharp/` | Avalonia 11 / .NET 10 — десктоп мастера |
+| `toir-prof-csharp/` | ASP.NET Core / .NET 10 — C#-реализация API |
 | `toir-prof-backend/` | FastAPI, SQL, тесты, Docker-конфигурация |
 | `database/` | схема, сиды, функции, триггеры, переносимые дампы |
 | `docs/` | требования, отчёты, материалы разработки, архив |
@@ -41,7 +43,7 @@ Docker и права администратора для основного сц
 - Для Docker-варианта backend — Docker Desktop с Linux containers.
 - Для Windows-клиента — Rust stable (edition 2024) и MSVC/Windows SDK.
 - Для Android-клиента — Android Studio, JDK 25 и SDK 37.
-- .NET 10 нужен только для C#-ветки `csharp-backend`; для `main` не требуется.
+- Для C#-компонентов — .NET SDK 10; без них стенд работает на Python/Node.
 
 ## Быстрый старт
 
@@ -87,6 +89,16 @@ Docker и права администратора для основного сц
 .\scripts\start.ps1 -Mode real   # только 5174
 ```
 
+C# API и десктоп запускаются по желанию, поверх основного стенда:
+
+```powershell
+.\start.cmd -WithCSharp            # C# API на 5188 и отдельная БД toir_csharp
+.\start.cmd -WithCSharp -Desktop   # плюс Avalonia-десктоп, подключённый к C# API
+```
+
+Первый запуск с `-WithCSharp` создаёт базу `toir_csharp`, применяет схему
+и заполняет демо-данные; Python-база `toir` при этом не изменяется.
+
 Состояние, остановка и логи:
 
 ```powershell
@@ -97,7 +109,8 @@ Docker и права администратора для основного сц
 - Логи API и веб-клиентов: `toir-prof-backend\.local\api.log`,
   `web-mock.log`, `web-real.log`.
 - Лог PostgreSQL: `runtime\postgres\postgres.log`.
-- Порты: PostgreSQL `55432`, API `8000`, mock-web `5173`, real-web `5174`.
+- Порты: PostgreSQL `55432`, API `8000`, mock-web `5173`, real-web `5174`,
+  C# API `5188` (при `-WithCSharp`).
 
 ## База данных
 
@@ -175,6 +188,25 @@ cd android
 Локальные unit-тесты лежат в `android/app/src/test`, instrumentation — в
 `android/app/src/androidTest`. Нужны JDK 25 и SDK 37.
 
+### C# backend и десктоп
+
+Отдельная тестовая база `toir_test_csharp` (имя обязано начинаться с `toir_test`):
+
+```powershell
+cd toir-prof-csharp
+$env:TEST_DATABASE_URL = 'Host=127.0.0.1;Port=55432;Database=toir_test_csharp;Username=toir;Password=toir-local'
+dotnet test .\ToirProf.slnx -c Release
+```
+
+```powershell
+cd desktop-csharp
+dotnet test .\Toir.Prof.Desktop.sln -c Release
+```
+
+Актуальный прогон: backend `54 passed`, десктоп `48 passed`. Подробности —
+в [`toir-prof-csharp/README.md`](toir-prof-csharp/README.md) и
+[`desktop-csharp/README.md`](desktop-csharp/README.md).
+
 ## Развёртывание
 
 Скрипт собирает переносимый снимок проекта в `artifacts/deploy`:
@@ -207,7 +239,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy.ps1 `
    `VITE_API_URL=http://localhost:<ApiPort>/api/v1`.
 4. Копирует backend без `.venv`, `.env`, `.local`, кэшей и логов; production-сборку
    web; SQL-схему и сиды; скрипты; корневой README.
-5. Копирует `windows/`, `android/`, `desktop-csharp/`, `backend-csharp/`, если
+5. Копирует `windows/`, `android/`, `desktop-csharp/`, `toir-prof-csharp/`, если
    такие каталоги есть; отсутствующие пропускает с предупреждением.
 6. Пишет `DEPLOY-INFO.txt` и маркер `.toir-deploy`, при `-Zip` создаёт архив.
 
@@ -221,6 +253,10 @@ artifacts\deploy\
   scripts\             bootstrap/start/status/stop/deploy
   README.md
   DEPLOY-INFO.txt
+  windows\             (если есть) Rust-клиент
+  android\             (если есть) Kotlin-клиент
+  desktop-csharp\      (если есть) Avalonia-десктоп
+  toir-prof-csharp\    (если есть) C# backend
 ```
 
 Не копируются: `runtime/`, `.env`, `.venv`, `node_modules`, дампы рабочей БД,
@@ -229,8 +265,8 @@ artifacts\deploy\
 остановится и попросит выбрать пустой каталог.
 
 Deploy-снимок — это не установщик. Backend в нём требует Python-окружения и
-PostgreSQL, а `web/` — статическая сборка. Для локального стенда запускайте
-`start.cmd` из исходного репозитория.
+PostgreSQL, `web/` — статическая сборка, C#-компонентам нужен .NET SDK 10.
+Для локального стенда запускайте `start.cmd` из исходного репозитория.
 
 ## Резервная копия
 
@@ -305,5 +341,5 @@ npm.cmd run build
 - Обновление данных в web — polling (60 с на дашборде); WebSocket/SSE не реализован.
 - Docker-конфигурация включена, но основной локальный путь — портативный
   PostgreSQL без Docker.
-- C# backend и Avalonia desktop находятся в ветке `csharp-backend` (PR #1) и не
-  входят в `main`.
+- C# API и десктоп — параллельная реализация для проверки стека; Python-backend
+  остаётся основным для web и Android.

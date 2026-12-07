@@ -2,6 +2,8 @@
 $ProjectRoot = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $RuntimeDirectory = Join-Path $ProjectRoot 'runtime'
 $BackendDirectory = Join-Path $ProjectRoot 'toir-prof-backend'
+$CSharpDirectory = Join-Path $ProjectRoot 'toir-prof-csharp'
+$DesktopDirectory = Join-Path $ProjectRoot 'desktop-csharp'
 $WebDirectory = Join-Path $ProjectRoot 'web'
 $SettingsPath = Join-Path $RuntimeDirectory 'config.json'
 $StatePath = Join-Path $RuntimeDirectory 'processes.json'
@@ -176,6 +178,72 @@ function Load-ServerEnvironment {
         if ($line -match '^([A-Z_]+)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process') }
     }
 }
+function Find-DotnetExecutable {
+    $command = Get-Command dotnet -ErrorAction SilentlyContinue
+    if ($command) { return $command.Source }
+    $default = Join-Path $env:ProgramFiles 'dotnet\dotnet.exe'
+    if (Test-Path -LiteralPath $default) { return $default }
+    return $null
+}
+function Get-CSharpConnection([string]$Database = 'toir_csharp') {
+    $urlText = $env:DATABASE_URL
+    if (-not $urlText) {
+        $envFile = Join-Path $RuntimeDirectory '.env'
+        if (Test-Path -LiteralPath $envFile) {
+            foreach ($line in (Get-Content -LiteralPath $envFile)) {
+                if ($line -match '^DATABASE_URL=(.*)$') { $urlText = $Matches[1] }
+            }
+        }
+    }
+    if (-not $urlText -or $urlText -notmatch '^postgres(ql)?://') {
+        throw 'Не найден DATABASE_URL. Запустите setup.cmd, чтобы подготовить базу.'
+    }
+    $uri = [Uri]$urlText
+    $userInfo = $uri.UserInfo.Split(':', 2)
+    $user = [Uri]::UnescapeDataString($userInfo[0])
+    $password = if ($userInfo.Count -gt 1) { [Uri]::UnescapeDataString($userInfo[1]) } else { '' }
+    $port = if ($uri.Port -gt 0) { $uri.Port } else { 5432 }
+    @{
+        Host = $uri.Host
+        Port = $port
+        Database = $Database
+        Username = $user
+        Password = $password
+        ConnectionString = "Host=$($uri.Host);Port=$port;Database=$Database;Username=$user;Password=$password"
+    }
+}
+function Initialize-CSharpDatabase($Settings, $Target) {
+    $pgBin = $Settings.pgBin
+    $psql = Join-Path $pgBin 'psql.exe'
+    $createdb = Join-Path $pgBin 'createdb.exe'
+    if (-not (Test-Path -LiteralPath $psql)) { throw 'PostgreSQL не найден. Запустите setup.cmd.' }
+    $superFile = Join-Path $RuntimeDirectory 'pg-super.password'
+    $previousPassword = $env:PGPASSWORD
+    try {
+        $env:PGPASSWORD = $Target.Password
+        $exists = & $psql -h $Target.Host -p $Target.Port -U $Target.Username -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$($Target.Database)'" 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            if (($exists | Out-String).Trim() -eq '1') { return }
+            try {
+                Invoke-Checked $createdb @('-h', $Target.Host, '-p', "$($Target.Port)", '-U', $Target.Username, '-E', 'UTF8', $Target.Database)
+                return
+            } catch {
+                if (-not (Test-Path -LiteralPath $superFile)) { throw }
+            }
+        }
+        if (-not (Test-Path -LiteralPath $superFile)) {
+            throw 'Не удалось создать базу toir_csharp. Запустите setup.cmd или создайте базу вручную.'
+        }
+        $env:PGPASSWORD = (Get-Content -LiteralPath $superFile -Raw).Trim()
+        $exists = & $psql -h $Target.Host -p $Target.Port -U toir_setup -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$($Target.Database)'" 2>$null
+        if ($LASTEXITCODE -ne 0) { throw 'Не удалось подключиться к PostgreSQL для создания базы toir_csharp.' }
+        if (($exists | Out-String).Trim() -ne '1') {
+            Invoke-Checked $createdb @('-h', $Target.Host, '-p', "$($Target.Port)", '-U', 'toir_setup', '-O', $Target.Username, '-E', 'UTF8', $Target.Database)
+        }
+    } finally {
+        $env:PGPASSWORD = $previousPassword
+    }
+}
 function Assert-FreePort([int]$Port) {
     $listener=New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback,$Port)
     try{$listener.Start()}catch{throw "Порт $Port занят. Чужие процессы не останавливаются."}finally{$listener.Stop()}
@@ -196,6 +264,7 @@ function Test-OwnedProcess($Record,[string]$Kind) {
     $normal=$process.CommandLine.Replace('/','\')
     if ($normal.IndexOf($ProjectRoot,[StringComparison]::OrdinalIgnoreCase) -lt 0) { return $false }
     if ($Kind -eq 'api' -and $normal -notmatch 'uvicorn') { return $false }
+    if ($Kind -eq 'csharp' -and $normal -notmatch 'Toir\.Api|toir-prof-csharp') { return $false }
     if ($Kind -eq 'web' -and $normal -notmatch 'vite|serve\.mjs') { return $false }
     $expected=[DateTime]::Parse($Record.startedAt).ToUniversalTime()
     [Math]::Abs(($process.CreationDate.ToUniversalTime()-$expected).TotalSeconds) -lt 3

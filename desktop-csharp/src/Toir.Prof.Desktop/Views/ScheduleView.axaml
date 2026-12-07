@@ -1,0 +1,100 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Toir.Prof.Desktop.ViewModels"
+             xmlns:models="using:Toir.Prof.Desktop.Models"
+             x:Class="Toir.Prof.Desktop.Views.ScheduleView"
+             x:DataType="vm:ScheduleViewModel">
+
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+
+    <Border Classes="card flat" Padding="14">
+      <WrapPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="220">
+          <TextBlock Classes="caption" Text="Поиск" />
+          <TextBox Text="{Binding Search}" Watermark="Оборудование или вид ТО" />
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="180">
+          <TextBlock Classes="caption" Text="Режим" />
+          <ComboBox ItemsSource="{Binding ModeFilters}" SelectedItem="{Binding SelectedMode}"
+                    HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="models:FilterOption">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="160">
+          <TextBlock Classes="caption" Text="Статус" />
+          <ComboBox ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding SelectedStatus}"
+                    HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="models:FilterOption">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="150">
+          <TextBlock Classes="caption" Text="С даты" />
+          <DatePicker SelectedDate="{Binding FromDate}" HorizontalAlignment="Stretch" />
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="150">
+          <TextBlock Classes="caption" Text="По дату" />
+          <DatePicker SelectedDate="{Binding ToDate}" HorizontalAlignment="Stretch" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" Margin="0,0,0,12">
+          <Button Classes="primary" Content="Найти" Command="{Binding SearchCommand}" />
+          <Button Content="Сбросить" Command="{Binding ResetFiltersCommand}" />
+          <Button Classes="ghost" Content="Добавить запись" Command="{Binding CreateCommand}"
+                  IsVisible="{Binding CanManage}" />
+        </StackPanel>
+      </WrapPanel>
+    </Border>
+
+    <DataGrid Grid.Row="1" ItemsSource="{Binding Items}" AutoGenerateColumns="False" IsReadOnly="True"
+              x:CompileBindings="False">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Дата" Binding="{Binding PlannedDate, StringFormat='{}{0:dd.MM.yyyy}'}" Width="110" />
+        <DataGridTextColumn Header="Оборудование" Binding="{Binding EquipmentName}" Width="*" />
+        <DataGridTextColumn Header="Вид ТО" Binding="{Binding MaintenanceTypeName}" Width="200" />
+        <DataGridTextColumn Header="Статус" Binding="{Binding StatusLabel}" Width="130" />
+        <DataGridTextColumn Header="Бригада" Binding="{Binding BrigadeCode}" Width="120" />
+        <DataGridTextColumn Header="Примечание" Binding="{Binding Note}" Width="220" />
+        <DataGridTemplateColumn Header="Действия" Width="320">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Classes="ghost small" Content="Изменить"
+                        Command="{Binding $parent[UserControl].DataContext.EditCommand}"
+                        CommandParameter="{Binding}" />
+                <Button Classes="ghost small" Content="В заявку"
+                        Command="{Binding $parent[UserControl].DataContext.CreateRequestCommand}"
+                        CommandParameter="{Binding}" />
+                <Button Classes="ghost small" Content="Отменить"
+                        Command="{Binding $parent[UserControl].DataContext.CancelEntryCommand}"
+                        CommandParameter="{Binding}" />
+              </StackPanel>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" Margin="2,0">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Classes="small" Content="← Назад" Command="{Binding PreviousPageCommand}"
+                IsEnabled="{Binding HasPrevious}" />
+        <Button Classes="small" Content="Вперёд →" Command="{Binding NextPageCommand}"
+                IsEnabled="{Binding HasNext}" />
+        <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" Classes="muted" Margin="6,0" />
+      </StackPanel>
+      <TextBlock Grid.Column="2" Text="{Binding TotalLabel}" VerticalAlignment="Center" Classes="muted" />
+    </Grid>
+
+    <Border Grid.Row="1" Background="{StaticResource SurfaceBrush}" IsVisible="{Binding IsEmpty}"
+            CornerRadius="10" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock Classes="muted" Text="Записей графика не найдено." />
+    </Border>
+  </Grid>
+</UserControl>

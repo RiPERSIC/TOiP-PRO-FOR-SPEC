@@ -3,6 +3,7 @@ $settings=Read-Settings
 if(Test-Path -LiteralPath $StatePath){
     $state=Get-Content -LiteralPath $StatePath -Raw | ConvertFrom-Json
     if($state.root -ne $ProjectRoot){throw 'State-файл относится к другой папке. Процессы не остановлены.'}
+    Stop-OwnedProcess $state.csharp 'csharp'
     Stop-OwnedProcess $state.web 'web'
     Stop-OwnedProcess $state.api 'api'
     Remove-Item -LiteralPath $StatePath

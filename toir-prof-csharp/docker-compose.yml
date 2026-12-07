@@ -1,0 +1,55 @@
+name: toir-prof-csharp
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-toir}
+      POSTGRES_USER: ${POSTGRES_USER:-toir}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-toir-local}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    image: toir-prof-csharp-api:local
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: Host=db;Port=5432;Database=${POSTGRES_DB:-toir};Username=${POSTGRES_USER:-toir};Password=${POSTGRES_PASSWORD:-toir-local}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["--migrate"]
+  seed:
+    image: toir-prof-csharp-api:local
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: Host=db;Port=5432;Database=${POSTGRES_DB:-toir};Username=${POSTGRES_USER:-toir};Password=${POSTGRES_PASSWORD:-toir-local}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: ["--seed"]
+  api:
+    image: toir-prof-csharp-api:local
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: Host=db;Port=5432;Database=${POSTGRES_DB:-toir};Username=${POSTGRES_USER:-toir};Password=${POSTGRES_PASSWORD:-toir-local}
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    ports:
+      - "0.0.0.0:${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+volumes:
+  postgres-data:

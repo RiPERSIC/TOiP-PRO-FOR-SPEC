@@ -243,7 +243,7 @@ if (Test-Path -LiteralPath $TargetDir) {
 }
 
 # Удаляем только те каталоги и файлы, которыми управляет этот скрипт.
-$managedDirs = @('toir-prof-backend', 'web', 'database', 'scripts', 'windows', 'android', 'desktop-csharp', 'backend-csharp')
+$managedDirs = @('toir-prof-backend', 'web', 'database', 'scripts', 'windows', 'android', 'desktop-csharp', 'toir-prof-csharp', 'backend-csharp')
 foreach ($name in $managedDirs) {
     $path = Join-Path $TargetDir $name
     if (Test-Path -LiteralPath $path) {
@@ -333,7 +333,8 @@ Write-Host '== Дополнительные клиенты ==' -ForegroundColor 
 $optional = @(
     @{ Name = 'windows';        Dirs = @('.git', 'node_modules', 'target'); Files = @('*.log') },
     @{ Name = 'android';        Dirs = @('.git', '.gradle', '.idea', 'build'); Files = @('local.properties', '*.log') },
-    @{ Name = 'desktop-csharp'; Dirs = @('.git', 'node_modules', 'bin', 'obj'); Files = @('*.log') },
+    @{ Name = 'desktop-csharp'; Dirs = @('.git', 'node_modules', 'bin', 'obj', 'TestResults', '.vs'); Files = @('*.log', '*.user') },
+    @{ Name = 'toir-prof-csharp'; Dirs = @('.git', 'bin', 'obj', 'TestResults', '.vs'); Files = @('*.log', '*.user') },
     @{ Name = 'backend-csharp'; Dirs = @('.git', 'node_modules', 'bin', 'obj'); Files = @('*.log') }
 )
 $optionalFound = @()
@@ -346,7 +347,7 @@ foreach ($item in $optional) {
     }
 }
 if ($optionalFound.Count -eq 0) {
-    Write-Host '  Каталоги windows/, android/, desktop-csharp/, backend-csharp/ не найдены — пропуск.'
+    Write-Host '  Каталоги windows/, android/, desktop-csharp/, toir-prof-csharp/ не найдены — пропуск.'
 } else {
     Write-Host ("  Скопированы: " + ($optionalFound -join ', '))
 }
@@ -373,10 +374,17 @@ $info = @(
     '  scripts/            bootstrap/start/status/stop/deploy',
     '  README.md           корневая инструкция',
     '',
+    'Опционально (если каталоги есть в источнике):',
+    '  windows/            Rust/egui клиент мастера',
+    '  android/            Kotlin-клиент бригады',
+    '  desktop-csharp/     Avalonia-десктоп (нужен .NET 10)',
+    '  toir-prof-csharp/   C# backend (нужен .NET 10 и отдельная БД toir_csharp)',
+    '',
     'Не включены: runtime/, .env, .venv, node_modules, дампы БД, логи, секреты.',
     'Полная документация (docs/) остаётся в исходном репозитории.',
     'Это снимок для передачи, а не установщик: backend требует Python-окружения и PostgreSQL,',
-    'web/ — статическая сборка. Для локального стенда запускайте start.cmd из исходного репозитория.'
+    'web/ — статическая сборка. Для локального стенда запускайте start.cmd из исходного репозитория.',
+    'C# API: start.cmd -WithCSharp; десктоп: start.cmd -WithCSharp -Desktop.'
 )
 Set-Content -LiteralPath (Join-Path $TargetDir 'DEPLOY-INFO.txt') -Value $info -Encoding utf8
 Set-Content -LiteralPath $marker -Value 'managed by scripts/deploy.ps1' -Encoding ascii

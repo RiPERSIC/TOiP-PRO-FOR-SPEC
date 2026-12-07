@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Toir.Prof.Desktop.ViewModels"
+             x:Class="Toir.Prof.Desktop.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="14" MaxWidth="820" HorizontalAlignment="Left">
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="Учётная запись" />
+          <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="7">
+            <TextBlock Classes="caption" Text="Пользователь" />
+            <TextBlock Grid.Column="1" Text="{Binding UserName}" FontWeight="SemiBold" />
+            <TextBlock Grid.Row="1" Classes="caption" Text="Email" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Email}" />
+            <TextBlock Grid.Row="2" Classes="caption" Text="Роль" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding RoleLabel}" />
+            <TextBlock Grid.Row="3" Classes="caption" Text="Цех" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding WorkshopLabel}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="Подключение" />
+          <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto" RowSpacing="7">
+            <TextBlock Classes="caption" Text="Адрес API" />
+            <SelectableTextBlock Grid.Column="1" Text="{Binding BaseUrl}" />
+            <TextBlock Grid.Row="1" Classes="caption" Text="Статус" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ConnectionStatus}" />
+          </Grid>
+          <Button Classes="primary small" Content="Проверить соединение" Command="{Binding CheckConnectionCommand}"
+                  HorizontalAlignment="Left" />
+          <TextBlock Classes="caption" Text="{Binding TokenNote}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="h2" Text="О приложении" />
+          <TextBlock Text="ТОиР-Проф — рабочее место мастера цеха" />
+          <TextBlock Text="{Binding AppVersion, StringFormat='Версия {0}'}" Classes="caption" />
+          <TextBlock Classes="caption"
+                     Text="Avalonia UI · .NET 10 · единый REST API. Токены хранятся в памяти процесса." />
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

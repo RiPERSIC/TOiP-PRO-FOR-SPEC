@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Toir.Prof.Desktop.ViewModels"
+             xmlns:models="using:Toir.Prof.Desktop.Models"
+             x:Class="Toir.Prof.Desktop.Views.UsersView"
+             x:DataType="vm:UsersViewModel">
+
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+
+    <Border Classes="card flat" Padding="14">
+      <WrapPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="260">
+          <TextBlock Classes="caption" Text="Поиск" />
+          <TextBox Text="{Binding Search}" Watermark="ФИО, email, телефон" />
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="180">
+          <TextBlock Classes="caption" Text="Роль" />
+          <ComboBox ItemsSource="{Binding RoleFilters}" SelectedItem="{Binding SelectedRole}"
+                    HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="models:FilterOption">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" Margin="0,0,0,12">
+          <Button Classes="primary" Content="Найти" Command="{Binding SearchCommand}" />
+          <Button Classes="ghost" Content="Новый пользователь" Command="{Binding CreateCommand}"
+                  IsVisible="{Binding CanManage}" />
+        </StackPanel>
+      </WrapPanel>
+    </Border>
+
+    <DataGrid Grid.Row="1" ItemsSource="{Binding Items}" AutoGenerateColumns="False" IsReadOnly="True"
+              x:CompileBindings="False">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="ФИО" Binding="{Binding FullName}" Width="*" />
+        <DataGridTextColumn Header="Email" Binding="{Binding Email}" Width="220" />
+        <DataGridTextColumn Header="Должность" Binding="{Binding Position}" Width="180" />
+        <DataGridTextColumn Header="Роль" Binding="{Binding RoleLabel}" Width="140" />
+        <DataGridTextColumn Header="Цех" Binding="{Binding WorkshopId}" Width="90" />
+        <DataGridTextColumn Header="Бригада" Binding="{Binding BrigadeId}" Width="100" />
+        <DataGridTextColumn Header="Активен" Binding="{Binding IsActive}" Width="90" />
+        <DataGridTemplateColumn Header="Действия" Width="120">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate>
+              <Button Classes="ghost small" Content="Изменить"
+                      Command="{Binding $parent[UserControl].DataContext.EditCommand}"
+                      CommandParameter="{Binding}" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <Border Grid.Row="1" Background="{StaticResource SurfaceBrush}" IsVisible="{Binding IsEmpty}"
+            CornerRadius="10" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock Classes="muted" Text="Пользователи не найдены." />
+    </Border>
+  </Grid>
+</UserControl>

@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Toir.Prof.Desktop.ViewModels"
+             x:Class="Toir.Prof.Desktop.Views.WorkshopsView"
+             x:DataType="vm:WorkshopsViewModel">
+
+  <Grid RowDefinitions="Auto,*" RowSpacing="12">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="2">
+        <TextBlock Classes="h2" Text="Цеха предприятия" />
+        <TextBlock Classes="caption" Text="Справочник цехов используется в оборудовании, бригадах и отчётах" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+        <Button Classes="small" Content="Обновить" Command="{Binding RefreshCommand}" />
+        <Button Classes="primary small" Content="Новый цех" Command="{Binding CreateCommand}"
+                IsVisible="{Binding CanCreate}" />
+      </StackPanel>
+    </Grid>
+
+    <DataGrid Grid.Row="1" ItemsSource="{Binding Items}" AutoGenerateColumns="False" IsReadOnly="True"
+              x:CompileBindings="False">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="120" />
+        <DataGridTextColumn Header="Краткое имя" Binding="{Binding ShortName}" Width="180" />
+        <DataGridTextColumn Header="Название" Binding="{Binding Name}" Width="*" />
+        <DataGridTextColumn Header="Код" Binding="{Binding Code}" Width="120" />
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <Border Grid.Row="1" Background="{StaticResource SurfaceBrush}" IsVisible="{Binding IsEmpty}"
+            CornerRadius="10" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock Classes="muted" Text="Цехов пока нет. Создайте первый цех." />
+    </Border>
+  </Grid>
+</UserControl>

@@ -8,25 +8,30 @@ public static class Bootstrap
 {
     public static async Task Migrate(AppSettings settings, NpgsqlDataSource source)
     {
-        var names = new[] { "schema.sql", "triggers.sql", "functions.sql", "procedures.sql" };
-        var text = string.Join('\n', names.Select(n => File.ReadAllText(Path.Combine(settings.Root, "sql", n)).Replace("\r\n", "\n")));
-        var checksum = Json.Hash(text);
         await using var conn = await source.OpenConnectionAsync();
         await using var tx = await conn.BeginTransactionAsync();
         var db = new Db(conn, tx);
         await db.Query("SELECT pg_advisory_xact_lock(82734191)");
         await db.Query("CREATE TABLE IF NOT EXISTS schema_migrations(version text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())");
-        var old = await db.One("SELECT checksum FROM schema_migrations WHERE version='001'");
+        await Apply(db, conn, tx, settings, "001", ["schema.sql", "triggers.sql", "functions.sql", "procedures.sql"]);
+        await Apply(db, conn, tx, settings, "002", ["002_desktop.sql"]);
+        await tx.CommitAsync();
+    }
+
+    private static async Task Apply(Db db, NpgsqlConnection conn, NpgsqlTransaction tx, AppSettings settings, string version, string[] names)
+    {
+        var text = string.Join('\n', names.Select(n => File.ReadAllText(Path.Combine(settings.Root, "sql", n)).Replace("\r\n", "\n")));
+        var checksum = Json.Hash(text);
+        var old = await db.One("SELECT checksum FROM schema_migrations WHERE version=$1", version);
         if (old is not null)
         {
             if (old.Str("checksum") != checksum)
-                throw new InvalidOperationException("Migration 001 differs from this database. Use a new database or an explicit upgrade migration; do not delete existing data.");
+                throw new InvalidOperationException($"Migration {version} differs from this database. Use a new database or an explicit upgrade migration; do not delete existing data.");
             return;
         }
         await using (var cmd = new NpgsqlCommand(text, conn, tx))
             await cmd.ExecuteNonQueryAsync();
-        await db.Query("INSERT INTO schema_migrations(version,checksum) VALUES('001',$1)", checksum);
-        await tx.CommitAsync();
+        await db.Query("INSERT INTO schema_migrations(version,checksum) VALUES($1,$2)", version, checksum);
     }
     public static readonly (string id, string email, string name, string role, string? ws, string? brigade)[] Users = [
         ("US-1","admin","Администратор системы","admin",null,null),("US-2","egorov","Егоров А.А.","manager",null,null),("US-3","gromov","Громов В.В.","manager",null,null),
@@ -46,6 +51,8 @@ public static class Bootstrap
         foreach (var (id, email, name, role, ws, brigade) in Users)
         if (await db.One("SELECT id FROM users WHERE id=$1", id) is null)
             await db.Insert("users", new Row { ["id"] = id, ["email"] = email + "@toir-prof.ru", ["full_name"] = name, ["password_hash"] = hash, ["role"] = role, ["workshop_id"] = ws, ["brigade_id"] = brigade, ["position"] = role switch { "admin" => "Администратор", "manager" => "Руководитель ТОиР", "engineer" => "Инженер по ТОиР", "master" => "Мастер цеха", _ => "Ремонтник" } });
+        foreach (var (brigade, leader) in new[] { ("BR-1", "US-9"), ("BR-2", "US-11"), ("BR-3", "US-12") })
+            await db.Query("UPDATE brigades SET leader_id=$1 WHERE id=$2 AND leader_id IS NULL", leader, brigade);
         var i = 0;
         foreach (var (eq, brigade) in new[] { ("EQ-002", "BR-1"), ("EQ-006", "BR-2"), ("EQ-013", "BR-3") })
         {

@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Toir.Prof.Desktop.ViewModels"
+             x:Class="Toir.Prof.Desktop.Views.AuditView"
+             x:DataType="vm:AuditViewModel">
+
+  <Grid RowDefinitions="Auto,*" RowSpacing="12">
+
+    <Border Classes="card flat" Padding="14">
+      <WrapPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="180">
+          <TextBlock Classes="caption" Text="Сущность" />
+          <TextBox Text="{Binding Entity}" Watermark="work_orders, equipment" />
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="220">
+          <TextBlock Classes="caption" Text="ID сущности" />
+          <TextBox Text="{Binding EntityId}" Watermark="Z-2026-000001" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" Margin="0,0,0,12">
+          <Button Classes="primary" Content="Найти" Command="{Binding SearchCommand}" />
+          <Button Content="Сбросить" Command="{Binding ResetFiltersCommand}" />
+        </StackPanel>
+      </WrapPanel>
+    </Border>
+
+    <Grid Grid.Row="1" ColumnDefinitions="1.25*,1*" ColumnSpacing="14">
+      <Grid RowDefinitions="*,Auto">
+        <DataGrid ItemsSource="{Binding Items}" AutoGenerateColumns="False" IsReadOnly="True"
+                  SelectedItem="{Binding SelectedEntry, Mode=TwoWay}" x:CompileBindings="False">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Дата" Binding="{Binding CreatedLabel}" Width="150" />
+            <DataGridTextColumn Header="Сущность" Binding="{Binding Entity}" Width="130" />
+            <DataGridTextColumn Header="ID" Binding="{Binding EntityId}" Width="*" />
+            <DataGridTextColumn Header="Действие" Binding="{Binding Action}" Width="110" />
+            <DataGridTextColumn Header="IP" Binding="{Binding Ip}" Width="110" />
+          </DataGrid.Columns>
+        </DataGrid>
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Margin="2,8">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="small" Content="← Назад" Command="{Binding PreviousPageCommand}"
+                    IsEnabled="{Binding HasPrevious}" />
+            <Button Classes="small" Content="Вперёд →" Command="{Binding NextPageCommand}"
+                    IsEnabled="{Binding HasNext}" />
+            <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" Classes="muted" Margin="6,0" />
+          </StackPanel>
+          <TextBlock Grid.Column="2" Text="{Binding TotalLabel}" VerticalAlignment="Center" Classes="muted" />
+        </Grid>
+        <Border Grid.Row="0" Background="{StaticResource SurfaceBrush}" IsVisible="{Binding IsEmpty}"
+                CornerRadius="10" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <TextBlock Classes="muted" Text="Записей аудита не найдено." />
+        </Border>
+      </Grid>
+
+      <Border Grid.Column="1" Classes="card">
+        <Grid>
+          <ScrollViewer IsVisible="{Binding HasSelection}" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="h2" Text="Запись аудита" />
+              <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+                <TextBlock Classes="caption" Text="Сущность" />
+                <TextBlock Grid.Column="1" Text="{Binding SelectedEntry.Entity}" />
+                <TextBlock Grid.Row="1" Classes="caption" Text="ID" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedEntry.EntityId}" />
+                <TextBlock Grid.Row="2" Classes="caption" Text="Действие" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedEntry.Action}" />
+              </Grid>
+              <Border Classes="separator" />
+              <TextBlock Classes="h3" Text="Было" />
+              <Border Classes="soft">
+                <SelectableTextBlock Text="{Binding SelectedEntry.OldJson}" Classes="mono" />
+              </Border>
+              <TextBlock Classes="h3" Text="Стало" />
+              <Border Classes="soft">
+                <SelectableTextBlock Text="{Binding SelectedEntry.NewJson}" Classes="mono" />
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+          <StackPanel IsVisible="{Binding !HasSelection}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                      Spacing="6">
+            <TextBlock Classes="h3" Text="Выберите запись" HorizontalAlignment="Center" />
+            <TextBlock Classes="caption" Text="Будут показаны старые и новые значения полей." />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

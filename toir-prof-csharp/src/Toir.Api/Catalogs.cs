@@ -88,6 +88,26 @@ public static class Catalogs
             return new[] { "active", "repair", "idle", "decommissioned" }.Select(s => new { status = s, count = rows.FirstOrDefault(x => Wire.State(x.Str("status")) == s)?.Num("n") ?? 0 });
         });
         api.Map(g, "GET", "/equipment/{item_id}", EquipmentDetail);
+        api.Map(g, "GET", "/equipment/{item_id}/documents", async c =>
+        {
+            await Domain.Equipment(c, c.Id);
+            var rows = await c.Db.Query("SELECT id,equipment_id,title,body,created_by,created_at FROM equipment_documents WHERE equipment_id=$1 ORDER BY created_at DESC,id", c.Id);
+            return rows.Select(DocumentWire);
+        });
+        api.Map(g, "POST", "/equipment/{item_id}/documents", async c =>
+        {
+            c.Require("admin", "engineer", "master");
+            c.Body.Allowed("title body");
+            await Domain.Equipment(c, c.Id, true);
+            var row = await c.Db.Insert("equipment_documents", new Row
+            {
+                ["equipment_id"] = c.Id,
+                ["title"] = c.Body.Text("title", true, 300),
+                ["body"] = c.Body.Text("body", true, 5000),
+                ["created_by"] = c.User["id"]
+            });
+            return DocumentWire(row);
+        }, status: 201);
         api.Map(g, "POST", "/equipment", async c => { c.Require("admin", "engineer"); var data = EquipmentData(c.Body); data["created_by"] = c.User["id"]; data["updated_by"] = c.User["id"]; return Wire.Of(await c.Db.Insert("equipment", data), "equipment"); }, status: 201, idempotent: true);
         api.Map(g, "PUT", "/equipment/{item_id}", async c =>
         {
@@ -194,5 +214,11 @@ public static class Catalogs
             schedule = schedule.Select(x => Wire.Of(x, "schedule")),
             totalDowntimeHours = hours!.Num("n")
         };
+    }
+    private static object DocumentWire(Row row)
+    {
+        var wire = Wire.Of(row);
+        wire["url"] = null;
+        return wire;
     }
 }

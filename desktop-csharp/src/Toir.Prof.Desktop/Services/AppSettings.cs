@@ -1,0 +1,106 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Toir.Prof.Desktop.Services;
+
+public sealed class AppSettings
+{
+    public const string DefaultBaseUrl = "http://127.0.0.1:8000/api/v1";
+
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
+    private readonly string _path;
+
+    public AppSettings(string? path = null)
+    {
+        _path = path ?? System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "ToirProf",
+            "settings.json");
+    }
+
+    public string BaseUrl { get; set; } = DefaultBaseUrl;
+    public string? LastEmail { get; set; }
+    public bool RememberUrl { get; set; } = true;
+
+    public string Path => _path;
+
+    public void Load()
+    {
+        try
+        {
+            if (!File.Exists(_path))
+                return;
+            var loaded = JsonSerializer.Deserialize<SettingsFile>(File.ReadAllText(_path), Options);
+            if (loaded is null)
+                return;
+            RememberUrl = loaded.RememberUrl;
+            BaseUrl = RememberUrl
+                ? NormalizeOrDefault(loaded.BaseUrl)
+                : DefaultBaseUrl;
+            LastEmail = loaded.LastEmail;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            BaseUrl = DefaultBaseUrl;
+        }
+    }
+
+    public bool TrySave()
+    {
+        try
+        {
+            var directory = System.IO.Path.GetDirectoryName(_path);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+            var payload = new SettingsFile(
+                RememberUrl ? NormalizeOrDefault(BaseUrl) : DefaultBaseUrl,
+                string.IsNullOrWhiteSpace(LastEmail) ? null : LastEmail.Trim(),
+                RememberUrl);
+            File.WriteAllText(_path, JsonSerializer.Serialize(payload, Options));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    public static string NormalizeBaseUrl(string? input)
+    {
+        var text = (input ?? "").Trim();
+        if (text.Length == 0)
+            throw new FormatException("Укажите адрес API");
+        if (text.Any(char.IsWhiteSpace))
+            throw new FormatException("Адрес API не должен содержать пробелов");
+        if (text.IndexOfAny(['@', '#', '?', '\\', '"']) >= 0)
+            throw new FormatException("Адрес API содержит недопустимые символы");
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Host.Length == 0)
+            throw new FormatException("Укажите полный адрес API, например http://localhost:8000/api/v1");
+        if (uri.Scheme is not ("http" or "https"))
+            throw new FormatException("Поддерживаются только http:// и https://");
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+            throw new FormatException("Адрес API не должен содержать логин или пароль");
+        if (!string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+            throw new FormatException("Адрес API не должен содержать query или fragment");
+        return text.TrimEnd('/');
+    }
+
+    public static string NormalizeOrDefault(string? input)
+    {
+        try
+        {
+            return NormalizeBaseUrl(input);
+        }
+        catch (FormatException)
+        {
+            return DefaultBaseUrl;
+        }
+    }
+
+    private sealed record SettingsFile(string? BaseUrl, string? LastEmail, bool RememberUrl);
+}

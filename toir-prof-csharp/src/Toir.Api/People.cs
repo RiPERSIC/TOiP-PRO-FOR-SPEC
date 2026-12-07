@@ -80,7 +80,20 @@ public static class People
                 f.Add("id=(SELECT workshop_id FROM brigades WHERE id=?)", c.User["brigade_id"]);
             return (await c.Db.Query("SELECT id,code short_name,name FROM workshops WHERE " + f + " ORDER BY id", f.Args.ToArray())).Select(x => Wire.Of(x));
         });
+        api.Map(g, "POST", "/workshops", async c =>
+        {
+            c.Require("admin");
+            c.Body.Allowed("code name");
+            var row = await c.Db.Insert("workshops", new Row
+            {
+                ["code"] = c.Body.Text("code", true, 50),
+                ["name"] = c.Body.Text("name", true, 200)
+            });
+            return new { id = row["id"], shortName = row.Str("code"), name = row.Str("name"), code = row.Str("code") };
+        }, status: 201);
         api.Map(g, "GET", "/brigades", Brigades);
+        api.Map(g, "POST", "/brigades", CreateBrigade, status: 201);
+        api.Map(g, "PUT", "/brigades/{item_id}/leader", SetBrigadeLeader);
         api.Map(g, "GET", "/search", async c =>
         {
             var q = Domain.Search(c, "q");
@@ -167,20 +180,62 @@ public static class People
         var rows = await c.Db.Query("SELECT b.*,ws.name workshop_name FROM brigades b LEFT JOIN workshops ws ON ws.id=b.workshop_id WHERE " + f + " ORDER BY b.id", f.Args.ToArray());
         var result = new List<object>();
         foreach (var b in rows)
-        {
-            var members = await c.Db.Query("SELECT " + (c.User.Str("role") == "admin" ? "*" : "id,full_name,position,active,role,brigade_id") + " FROM users WHERE brigade_id=$1 ORDER BY id", b["id"]);
-            var of = new Filter();
-            Domain.OrderScope(c, of);
-            of.Add("w.brigade_id=? AND w.status IN('created','assigned','in_progress','awaiting_parts')", b["id"]);
-            var count = (await c.Db.One("SELECT count(*) n FROM work_orders w WHERE " + of, of.Args.ToArray()))!.Num("n");
-            var wire = Wire.Of(b);
-            wire["members"] = members.Select(x => Wire.Of(x));
-            wire["memberIds"] = members.Select(x => x["id"]);
-            wire["activeOrders"] = count;
-            wire["loadPct"] = Math.Min(100, count * 20);
-            result.Add(wire);
-        }
+            result.Add(await BrigadeWire(c, b));
         return result;
+    }
+
+    private static async Task<object?> CreateBrigade(Call c)
+    {
+        c.Require("admin", "master");
+        c.Body.Allowed("code name specialization workshopId isActive");
+        var workshopId = c.Body.Text("workshopId", true, 80)!;
+        if (c.User.Str("role") == "master" && workshopId != c.User.Str("workshop_id"))
+            throw new ApiError(403, "Можно создавать бригады только в своём цехе");
+        var row = await c.Db.Insert("brigades", new Row
+        {
+            ["code"] = c.Body.Text("code", true, 100),
+            ["name"] = c.Body.Text("name", true, 200),
+            ["specialization"] = c.Body.Text("specialization", true, 200),
+            ["workshop_id"] = workshopId,
+            ["active"] = c.Body.Flag("isActive")
+        });
+        return await BrigadeWire(c, (await BrigadeRow(c, row.Str("id")))!);
+    }
+
+    private static async Task<object?> SetBrigadeLeader(Call c)
+    {
+        c.Require("admin", "master");
+        c.Body.Allowed("leaderId");
+        if (!c.Body.ContainsKey("leaderId"))
+            throw new ApiError(400, "Обязательное поле: leaderId");
+        var leaderId = c.Body.Text("leaderId", false, 80);
+        if (leaderId is { Length: 0 })
+            leaderId = null;
+        var brigade = await c.Db.One("SELECT * FROM brigades WHERE id=$1 FOR UPDATE", c.Id) ?? throw new ApiError(404, "Бригада не найдена");
+        if (c.User.Str("role") == "master" && brigade["workshop_id"] is not null && brigade.Str("workshop_id") != c.User.Str("workshop_id"))
+            throw new ApiError(403, "Бригада другого цеха");
+        if (leaderId is not null && await c.Db.One("SELECT id FROM users WHERE id=$1 AND brigade_id=$2 AND active", leaderId, c.Id) is null)
+            throw new ApiError(400, "Бригадир должен состоять в активной бригаде");
+        await c.Db.Update("brigades", c.Id, new Row { ["leader_id"] = leaderId });
+        return await BrigadeWire(c, (await BrigadeRow(c, c.Id))!);
+    }
+
+    private static Task<Row?> BrigadeRow(Call c, string id) =>
+        c.Db.One("SELECT b.*,ws.name workshop_name FROM brigades b LEFT JOIN workshops ws ON ws.id=b.workshop_id WHERE b.id=$1", id);
+
+    private static async Task<object> BrigadeWire(Call c, Row b)
+    {
+        var members = await c.Db.Query("SELECT " + (c.User.Str("role") == "admin" ? "*" : "id,full_name,position,active,role,brigade_id") + " FROM users WHERE brigade_id=$1 ORDER BY id", b["id"]);
+        var of = new Filter();
+        Domain.OrderScope(c, of);
+        of.Add("w.brigade_id=? AND w.status IN('created','assigned','in_progress','awaiting_parts')", b["id"]);
+        var count = (await c.Db.One("SELECT count(*) n FROM work_orders w WHERE " + of, of.Args.ToArray()))!.Num("n");
+        var wire = Wire.Of(b);
+        wire["members"] = members.Select(x => Wire.Of(x));
+        wire["memberIds"] = members.Select(x => x["id"]);
+        wire["activeOrders"] = count;
+        wire["loadPct"] = Math.Min(100, count * 20);
+        return wire;
     }
     public static object Notification(Row r) => new { id = r["id"], type = r.Str("kind"), title = r.Str("title"), body = r.Str("message"), link = (r.Str("kind") switch { "work_order" => "/work-orders/", "equipment" => "/equipment/", "material" => "/materials/", "schedule" => "/maintenance-schedule/", _ => "/" }) + r.Str("entity_id"), isRead = r["read_at"] is not null, createdAt = r["created_at"], severity = r.Str("severity") };
 }

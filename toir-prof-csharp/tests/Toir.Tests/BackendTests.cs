@@ -672,6 +672,104 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
         finally { Environment.SetEnvironmentVariable("RATE_LIMIT", "10000"); }
     }
     [Fact]
+    public async Task DesktopWorkshopBrigadeAndLeader()
+    {
+        var admin = await Token();
+        var workshop = (await Send("POST", "workshops", new { code = "WS-9", name = "Цех №9" }, 201, admin))["data"]!;
+        var workshopId = workshop["id"]!.GetValue<string>();
+        Assert.Equal("WS-9", workshop["shortName"]!.GetValue<string>());
+        Assert.Equal("Цех №9", workshop["name"]!.GetValue<string>());
+
+        var brigade = (await Send("POST", "brigades", new
+        {
+            code = "BR-9",
+            name = "Бригада №9",
+            specialization = "Механики",
+            workshopId,
+            isActive = true
+        }, 201, admin))["data"]!;
+        var brigadeId = brigade["id"]!.GetValue<string>();
+        Assert.Equal(workshopId, brigade["workshopId"]!.GetValue<string>());
+
+        await Send("PUT", $"brigades/{brigadeId}/leader", new { leaderId = "US-9" }, 400, admin);
+        await using (var db = await Db())
+            await db.Value.Query("UPDATE users SET brigade_id=$1 WHERE id='US-9'", brigadeId);
+        var updated = (await Send("PUT", $"brigades/{brigadeId}/leader", new { leaderId = "US-9" }, token: admin))["data"]!;
+        Assert.Equal("US-9", updated["leaderId"]!.GetValue<string>());
+        Assert.Contains(updated["members"]!.AsArray(), x => x!["id"]!.GetValue<string>() == "US-9");
+
+        var cleared = (await Send("PUT", $"brigades/{brigadeId}/leader", new { leaderId = (string?)null }, token: admin))["data"]!;
+        Assert.Null(cleared["leaderId"]);
+
+        var master = await Token("ivanov");
+        await Send("POST", "workshops", new { code = "WS-10", name = "Цех №10" }, 403, master);
+        await Send("POST", "brigades", new
+        {
+            code = "BR-10",
+            name = "Бригада №10",
+            specialization = "Механики",
+            workshopId = "WS-2"
+        }, 403, master);
+        await Send("POST", "brigades", new
+        {
+            code = "BR-11",
+            name = "Бригада №11",
+            specialization = "Механики",
+            workshopId = "WS-1"
+        }, 201, master);
+    }
+
+    [Fact]
+    public async Task EquipmentDocumentsCrud()
+    {
+        var admin = await Token();
+        Assert.Empty((await Send("GET", "equipment/EQ-001/documents", token: admin))["data"]!.AsArray());
+
+        var created = (await Send("POST", "equipment/EQ-001/documents", new
+        {
+            title = "Регламент обслуживания",
+            body = "Проверять состояние подшипников ежемесячно"
+        }, 201, admin))["data"]!;
+        Assert.Equal("Регламент обслуживания", created["title"]!.GetValue<string>());
+        Assert.Null(created["url"]);
+
+        var list = (await Send("GET", "equipment/EQ-001/documents", token: admin))["data"]!.AsArray();
+        var document = Assert.Single(list);
+        Assert.Equal(created["id"]!.GetValue<string>(), document!["id"]!.GetValue<string>());
+
+        await Send("GET", "equipment/EQ-001/documents", status: 404, token: await Token("kuznetsov"));
+        await Send("POST", "equipment/EQ-001/documents", new { title = "x", body = "y" }, 403, await Token("egorov"));
+    }
+
+    [Fact]
+    public async Task WorkOrderPhotosListAndFile()
+    {
+        var admin = await Token();
+        var order = await Create(admin);
+        var orderId = order["id"]!.GetValue<string>();
+        var content = new byte[] { 1, 2, 3, 4, 5 };
+        await using (var db = await Db())
+            await db.Value.Query(
+                "INSERT INTO work_order_photos(order_id,actor_id,operation_id,kind,file_name,mime_type,content,content_hash) VALUES($1,'US-1','op-desktop','before','defect.png','image/png',$2,'test-hash')",
+                orderId, content);
+
+        var photos = (await Send("GET", $"work-orders/{orderId}/photos", token: admin))["data"]!.AsArray();
+        var photo = Assert.Single(photos);
+        Assert.Equal("defect.png", photo!["fileName"]!.GetValue<string>());
+        Assert.Equal("before", photo["kind"]!.GetValue<string>());
+        var photoId = photo["id"]!.GetValue<string>();
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/work-orders/{orderId}/photos/{photoId}/file");
+        request.Headers.Authorization = new("Bearer", admin);
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("image/png", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(content, await response.Content.ReadAsByteArrayAsync());
+
+        await Send("GET", $"work-orders/{orderId}/photos", status: 404, token: await Token("kuznetsov"));
+    }
+
+    [Fact]
     public async Task AllContractOperationsRegistered()
     {
         using var response = await client.GetAsync("/openapi.json");
@@ -684,7 +782,7 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
             foreach (var (method, _) in item!.AsObject())
                 if (new[] { "get", "post", "put", "delete", "patch" }.Contains(method))
                     Assert.Contains(registered, x => x.Method == method.ToUpperInvariant() && Normalize(x.Path) == Normalize(path[7..]));
-        Assert.Equal(64, registered.Count);
+        Assert.Equal(71, registered.Count);
     }
 }
 

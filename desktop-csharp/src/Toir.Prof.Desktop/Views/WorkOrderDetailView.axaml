@@ -1,0 +1,179 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Toir.Prof.Desktop.ViewModels"
+             xmlns:models="using:Toir.Prof.Desktop.Models"
+             x:Class="Toir.Prof.Desktop.Views.WorkOrderDetailView"
+             x:DataType="vm:WorkOrderDetailViewModel">
+
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
+
+    <Grid ColumnDefinitions="Auto,*,Auto">
+      <Button Classes="ghost small" Content="← К списку" Command="{Binding BackCommand}" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="12,0" VerticalAlignment="Center">
+        <TextBlock Text="{Binding Number}" FontSize="20" FontWeight="SemiBold" />
+        <Border Classes="pill" Background="{StaticResource AccentSoftBrush}">
+          <TextBlock Text="{Binding StatusLabel}" FontSize="11" Foreground="{StaticResource AccentBrush}" />
+        </Border>
+        <Border Classes="pill" Background="{StaticResource WarningSoftBrush}" IsVisible="{Binding IsOverdue}">
+          <TextBlock Text="Просрочено" FontSize="11" Foreground="{StaticResource WarningBrush}" />
+        </Border>
+      </StackPanel>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+        <Button Classes="small" Content="Обновить" Command="{Binding RefreshCommand}" />
+        <Button Classes="small" Content="Оборудование" Command="{Binding OpenEquipmentCommand}" />
+      </StackPanel>
+    </Grid>
+
+    <Border Grid.Row="1" Classes="card flat" Padding="14">
+      <WrapPanel Orientation="Horizontal">
+        <Button Classes="primary small" Content="Назначить бригаду" Margin="0,0,8,6"
+                Command="{Binding AssignCommand}" IsVisible="{Binding CanAssign}" />
+        <Button Classes="primary small" Content="Начать работы" Margin="0,0,8,6"
+                Command="{Binding StartCommand}" IsVisible="{Binding CanStart}" />
+        <Button Classes="small" Content="Ожидание материалов" Margin="0,0,8,6"
+                Command="{Binding AwaitPartsCommand}" IsVisible="{Binding CanAwaitParts}" />
+        <Button Classes="small" Content="Продолжить" Margin="0,0,8,6"
+                Command="{Binding ResumeCommand}" IsVisible="{Binding CanResume}" />
+        <Button Classes="small" Content="Списать материал" Margin="0,0,8,6"
+                Command="{Binding AddMaterialCommand}" IsVisible="{Binding CanAddMaterial}" />
+        <Button Classes="primary small" Content="Завершить" Margin="0,0,8,6"
+                Command="{Binding CompleteCommand}" IsVisible="{Binding CanComplete}" />
+        <Button Classes="primary small" Content="Принять и закрыть" Margin="0,0,8,6"
+                Command="{Binding CloseCommand}" IsVisible="{Binding CanClose}" />
+        <Button Classes="small" Content="Редактировать" Margin="0,0,8,6"
+                Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" />
+        <Button Classes="danger small" Content="Отменить" Margin="0,0,8,6"
+                Command="{Binding CancelCommand}" IsVisible="{Binding CanCancel}" />
+        <Button Classes="danger small" Content="Удалить" Margin="0,0,8,6"
+                Command="{Binding DeleteCommand}" IsVisible="{Binding CanDelete}" />
+      </WrapPanel>
+    </Border>
+
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="14">
+
+        <Grid ColumnDefinitions="1.4*,1*" ColumnSpacing="14">
+          <Border Classes="card">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="h2" Text="Карточка заявки" />
+              <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="7">
+                <TextBlock Classes="caption" Text="Оборудование" />
+                <TextBlock Grid.Column="1" Text="{Binding EquipmentLabel}" />
+                <TextBlock Grid.Row="1" Classes="caption" Text="Инвентарный №" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding EquipmentInventory}" />
+                <TextBlock Grid.Row="2" Classes="caption" Text="Тип / приоритет" />
+                <TextBlock Grid.Row="2" Grid.Column="1">
+                  <Run Text="{Binding TypeLabel}" /><Run Text=" · " /><Run Text="{Binding PriorityLabel}" />
+                </TextBlock>
+                <TextBlock Grid.Row="3" Classes="caption" Text="Бригада" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding BrigadeLabel}" />
+                <TextBlock Grid.Row="4" Classes="caption" Text="Создал" />
+                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding CreatedByLabel}" />
+                <TextBlock Grid.Row="5" Classes="caption" Text="Создана" />
+                <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding CreatedLabel}" />
+              </Grid>
+              <Border Classes="separator" />
+              <TextBlock Classes="caption" Text="Описание" />
+              <TextBlock Text="{Binding Description}" />
+              <StackPanel IsVisible="{Binding HasReason}" Spacing="4">
+                <TextBlock Classes="caption" Text="Причина" />
+                <TextBlock Text="{Binding ReasonText}" />
+              </StackPanel>
+              <StackPanel IsVisible="{Binding HasCompletionReport}" Spacing="4">
+                <TextBlock Classes="caption" Text="Отчёт о выполнении" />
+                <TextBlock Text="{Binding CompletionReport}" />
+              </StackPanel>
+              <StackPanel IsVisible="{Binding HasCancelReason}" Spacing="4">
+                <TextBlock Classes="caption" Text="Причина отмены" />
+                <TextBlock Text="{Binding CancelReason}" Foreground="{StaticResource DangerBrush}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Grid.Column="1" Classes="card">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="h2" Text="Сроки" />
+              <StackPanel Spacing="3">
+                <TextBlock Classes="caption" Text="План" />
+                <TextBlock Text="{Binding PlannedRange}" />
+              </StackPanel>
+              <StackPanel Spacing="3">
+                <TextBlock Classes="caption" Text="Факт" />
+                <TextBlock Text="{Binding ActualRange}" />
+              </StackPanel>
+              <StackPanel Spacing="3">
+                <TextBlock Classes="caption" Text="Простой" />
+                <TextBlock Text="{Binding DowntimeLabel}" FontWeight="SemiBold" />
+              </StackPanel>
+              <Border Classes="separator" />
+              <TextBlock Classes="h3" Text="Материалы" />
+              <DataGrid ItemsSource="{Binding Materials}" AutoGenerateColumns="False" IsReadOnly="True"
+                        MaxHeight="220" x:CompileBindings="False">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Материал" Binding="{Binding MaterialName}" Width="*" />
+                  <DataGridTextColumn Header="Кол-во" Binding="{Binding QuantityLabel}" Width="90" />
+                  <DataGridTextColumn Header="Сумма" Binding="{Binding Total, StringFormat='{}{0:0.##} ₽'}" Width="90" />
+                </DataGrid.Columns>
+              </DataGrid>
+              <TextBlock Text="{Binding MaterialsTotal}" HorizontalAlignment="Right" FontWeight="SemiBold" />
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="История статусов" />
+            <ItemsControl ItemsSource="{Binding Timeline}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="models:WorkOrderTimeline">
+                  <Grid ColumnDefinitions="18,*,Auto" Margin="0,3">
+                    <Border Width="9" Height="9" CornerRadius="5" Background="{StaticResource AccentBrush}"
+                            VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding StatusLabel}" Margin="8,0,0,0" FontSize="13" />
+                    <TextBlock Grid.Column="2" Text="{Binding ChangedAt, StringFormat='{}{0:dd.MM.yyyy HH:mm}'}"
+                               Classes="caption" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="Фото «до / после»" />
+            <TextBlock Classes="caption" Text="Фотографии загружаются с мобильного приложения бригады."
+                       IsVisible="{Binding !HasPhotos}" />
+            <ItemsControl ItemsSource="{Binding Photos}" x:CompileBindings="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="small" Margin="0,0,8,8"
+                          Command="{Binding $parent[UserControl].DataContext.OpenPhotoCommand}"
+                          CommandParameter="{Binding}">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding KindLabel}" FontSize="11" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding FileName}" FontSize="10" Foreground="{StaticResource MutedBrush}" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Classes="soft" IsVisible="{Binding HasSelectedPhoto}">
+              <StackPanel Spacing="8">
+                <TextBlock Text="{Binding SelectedPhotoLabel}" Classes="caption" />
+                <Image Source="{Binding SelectedPhoto}" MaxHeight="420" Stretch="Uniform"
+                       HorizontalAlignment="Left" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Border>
+
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

@@ -1,0 +1,32 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:media="using:Avalonia.Media">
+
+  <media:FontFamily x:Key="AppFont">avares://Toir.Prof.Desktop/Assets/NotoSans-Regular.ttf#Noto Sans</media:FontFamily>
+
+  <SolidColorBrush x:Key="BackgroundBrush" Color="#F4F7FA" />
+  <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="SurfaceAltBrush" Color="#F8FAFC" />
+  <SolidColorBrush x:Key="InkBrush" Color="#16202A" />
+  <SolidColorBrush x:Key="MutedBrush" Color="#667085" />
+  <SolidColorBrush x:Key="FaintBrush" Color="#98A2B3" />
+  <SolidColorBrush x:Key="AccentBrush" Color="#183B56" />
+  <SolidColorBrush x:Key="AccentHoverBrush" Color="#214C6B" />
+  <SolidColorBrush x:Key="AccentSoftBrush" Color="#E8EFF5" />
+  <SolidColorBrush x:Key="BorderBrush" Color="#D9E2EC" />
+  <SolidColorBrush x:Key="BorderSoftBrush" Color="#E9EEF4" />
+  <SolidColorBrush x:Key="SidebarBrush" Color="#142C3F" />
+  <SolidColorBrush x:Key="SidebarHoverBrush" Color="#1D3B52" />
+  <SolidColorBrush x:Key="SidebarSelectedBrush" Color="#264B66" />
+  <SolidColorBrush x:Key="SidebarTextBrush" Color="#DCE6EE" />
+  <SolidColorBrush x:Key="SidebarMutedBrush" Color="#9FB0BF" />
+  <SolidColorBrush x:Key="DangerBrush" Color="#B42318" />
+  <SolidColorBrush x:Key="DangerSoftBrush" Color="#FEE4E2" />
+  <SolidColorBrush x:Key="SuccessBrush" Color="#176B4D" />
+  <SolidColorBrush x:Key="SuccessSoftBrush" Color="#DCFAE6" />
+  <SolidColorBrush x:Key="WarningBrush" Color="#A85A00" />
+  <SolidColorBrush x:Key="WarningSoftBrush" Color="#FEF0C7" />
+  <SolidColorBrush x:Key="ChartCreatedBrush" Color="#8FB3CC" />
+  <SolidColorBrush x:Key="ChartCompletedBrush" Color="#183B56" />
+
+</ResourceDictionary>

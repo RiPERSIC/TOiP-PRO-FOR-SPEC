@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Toir.Prof.Desktop.ViewModels"
+             xmlns:models="using:Toir.Prof.Desktop.Models"
+             x:Class="Toir.Prof.Desktop.Views.EquipmentView"
+             x:DataType="vm:EquipmentViewModel">
+
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+
+    <Border Classes="card flat" Padding="14">
+      <WrapPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="260">
+          <TextBlock Classes="caption" Text="Поиск" />
+          <TextBox Text="{Binding Search}" Watermark="Наименование, модель, инвентарный номер" />
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="180">
+          <TextBlock Classes="caption" Text="Статус" />
+          <ComboBox ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding SelectedStatus}"
+                    HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="models:FilterOption">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="120">
+          <TextBlock Classes="caption" Text="На странице" />
+          <ComboBox ItemsSource="{Binding PageSizes}" SelectedItem="{Binding PageSize}"
+                    HorizontalAlignment="Stretch" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" Margin="0,0,0,12">
+          <Button Classes="primary" Content="Найти" Command="{Binding SearchCommand}" />
+          <Button Classes="ghost" Content="Добавить оборудование" Command="{Binding CreateEquipmentCommand}"
+                  IsVisible="{Binding CanManage}" />
+        </StackPanel>
+      </WrapPanel>
+    </Border>
+
+    <DataGrid Grid.Row="1" ItemsSource="{Binding Items}" AutoGenerateColumns="False" IsReadOnly="True"
+              DoubleTapped="OnRowDoubleTapped" x:CompileBindings="False">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Инв. №" Binding="{Binding InventoryNumber}" Width="130" />
+        <DataGridTextColumn Header="Наименование" Binding="{Binding Name}" Width="*" />
+        <DataGridTextColumn Header="Модель" Binding="{Binding Model}" Width="180" />
+        <DataGridTextColumn Header="Статус" Binding="{Binding StatusLabel}" Width="130" />
+        <DataGridTextColumn Header="Цех" Binding="{Binding WorkshopId}" Width="100" />
+        <DataGridTextColumn Header="Ввод в эксплуатацию" Binding="{Binding CommissioningDate, StringFormat='{}{0:dd.MM.yyyy}'}" Width="150" />
+        <DataGridTextColumn Header="Расположение" Binding="{Binding Location}" Width="180" />
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" Margin="2,0">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Classes="small" Content="← Назад" Command="{Binding PreviousPageCommand}"
+                IsEnabled="{Binding HasPrevious}" />
+        <Button Classes="small" Content="Вперёд →" Command="{Binding NextPageCommand}"
+                IsEnabled="{Binding HasNext}" />
+        <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" Classes="muted" Margin="6,0" />
+      </StackPanel>
+      <TextBlock Grid.Column="2" Text="{Binding TotalLabel}" VerticalAlignment="Center" Classes="muted" />
+    </Grid>
+
+    <Border Grid.Row="1" Background="{StaticResource SurfaceBrush}" IsVisible="{Binding IsEmpty}"
+            CornerRadius="10" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock Classes="muted" Text="Оборудование не найдено." />
+    </Border>
+  </Grid>
+</UserControl>

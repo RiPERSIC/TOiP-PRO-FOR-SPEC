@@ -103,6 +103,33 @@ public static class WorkOrders
         api.Map(g, "POST", "/work-orders/{item_id}/close", Close);
         api.Map(g, "POST", "/work-orders/{item_id}/cancel", Cancel);
         api.Map(g, "POST", "/work-orders/{item_id}/materials", async c => { c.Require("admin", "master", "brigade_member"); var w = await Domain.Order(c, c.Id, true); if (w.Str("status") != "in_progress") throw new ApiError(409, "Списание доступно только во время работ"); return Wire.Of(await Usage(c, w, c.Body), "usage"); }, status: 201);
+        api.Map(g, "GET", "/work-orders/{item_id}/photos", async c =>
+        {
+            await Domain.Order(c, c.Id);
+            var rows = await c.Db.Query("SELECT id,order_id,kind,file_name,mime_type,created_at FROM work_order_photos WHERE order_id=$1 ORDER BY created_at,id", c.Id);
+            return rows.Select(x =>
+            {
+                var id = x.Str("id");
+                return new
+                {
+                    id,
+                    orderId = c.Id,
+                    kind = x.Str("kind"),
+                    fileName = x.Str("file_name"),
+                    mimeType = x.Str("mime_type"),
+                    createdAt = x["created_at"],
+                    url = $"/api/v1/work-orders/{c.Id}/photos/{id}/file"
+                };
+            });
+        });
+        api.Map(g, "GET", "/work-orders/{item_id}/photos/{photo_id}/file", async c =>
+        {
+            await Domain.Order(c, c.Id);
+            var photoId = c.Http.Request.RouteValues["photo_id"]?.ToString() ?? "";
+            var photo = await c.Db.One("SELECT file_name,mime_type,content FROM work_order_photos WHERE id=$1 AND order_id=$2", photoId, c.Id)
+                ?? throw new ApiError(404, "Фото не найдено");
+            return Results.File((byte[])photo["content"]!, photo.Str("mime_type"), photo.Str("file_name"));
+        });
     }
     private static void OwnEngineer(Call c, Row w)
     {

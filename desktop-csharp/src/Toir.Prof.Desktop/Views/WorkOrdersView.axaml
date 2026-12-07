@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Toir.Prof.Desktop.ViewModels"
+             xmlns:models="using:Toir.Prof.Desktop.Models"
+             x:Class="Toir.Prof.Desktop.Views.WorkOrdersView"
+             x:DataType="vm:WorkOrdersViewModel">
+
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+
+    <Border Classes="card flat" Padding="14">
+      <WrapPanel ItemWidth="NaN" Orientation="Horizontal">
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="220">
+          <TextBlock Classes="caption" Text="Поиск" />
+          <TextBox Text="{Binding Search}" Watermark="Номер, описание, оборудование" />
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="180">
+          <TextBlock Classes="caption" Text="Статус" />
+          <ComboBox ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding SelectedStatus}"
+                    HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="models:FilterOption">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="160">
+          <TextBlock Classes="caption" Text="Приоритет" />
+          <ComboBox ItemsSource="{Binding PriorityFilters}" SelectedItem="{Binding SelectedPriority}"
+                    HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="models:FilterOption">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="150">
+          <TextBlock Classes="caption" Text="Тип" />
+          <ComboBox ItemsSource="{Binding TypeFilters}" SelectedItem="{Binding SelectedType}"
+                    HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="models:FilterOption">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="120">
+          <TextBlock Classes="caption" Text="На странице" />
+          <ComboBox ItemsSource="{Binding PageSizes}" SelectedItem="{Binding PageSize}"
+                    HorizontalAlignment="Stretch" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" Margin="0,0,12,12">
+          <CheckBox IsChecked="{Binding OverdueOnly}" Content="Только просроченные" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" Margin="0,0,0,12">
+          <Button Classes="primary" Content="Найти" Command="{Binding SearchCommand}" />
+          <Button Content="Сбросить" Command="{Binding ResetFiltersCommand}" />
+          <Button Classes="ghost" Content="Новая заявка" Command="{Binding CreateOrderCommand}"
+                  IsVisible="{Binding CanCreate}" />
+        </StackPanel>
+      </WrapPanel>
+    </Border>
+
+    <DataGrid Grid.Row="1"
+              ItemsSource="{Binding Orders}"
+              AutoGenerateColumns="False"
+              IsReadOnly="True"
+              CanUserSortColumns="True"
+              DoubleTapped="OnRowDoubleTapped"
+              Sorting="OnSorting"
+              x:CompileBindings="False">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Номер" Binding="{Binding Number}" SortMemberPath="number" Width="130" />
+        <DataGridTextColumn Header="Оборудование" Binding="{Binding EquipmentLabel}" SortMemberPath="equipmentName" Width="*" />
+        <DataGridTextColumn Header="Тип" Binding="{Binding TypeLabel}" SortMemberPath="type" Width="110" />
+        <DataGridTextColumn Header="Приоритет" Binding="{Binding PriorityLabel}" SortMemberPath="priority" Width="110" />
+        <DataGridTextColumn Header="Статус" Binding="{Binding StatusLabel}" SortMemberPath="status" Width="150" />
+        <DataGridTextColumn Header="Бригада" Binding="{Binding BrigadeCode}" SortMemberPath="brigadeCode" Width="110" />
+        <DataGridTextColumn Header="План" Binding="{Binding PlannedRange}" SortMemberPath="plannedStart" Width="230" />
+        <DataGridTextColumn Header="Факт" Binding="{Binding ActualRange}" SortMemberPath="actualEnd" Width="230" />
+        <DataGridTextColumn Header="Простой" Binding="{Binding DowntimeHours, StringFormat='{}{0:0.###} ч'}" Width="90" />
+        <DataGridTextColumn Header="Просрочка" Binding="{Binding IsOverdue}" Width="90" />
+      </DataGrid.Columns>
+    </DataGrid>
+
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" Margin="2,0">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Classes="small" Content="← Назад" Command="{Binding PreviousPageCommand}"
+                IsEnabled="{Binding HasPrevious}" />
+        <Button Classes="small" Content="Вперёд →" Command="{Binding NextPageCommand}"
+                IsEnabled="{Binding HasNext}" />
+        <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" Classes="muted" Margin="6,0" />
+      </StackPanel>
+      <TextBlock Grid.Column="2" Text="{Binding TotalLabel}" VerticalAlignment="Center" Classes="muted" />
+    </Grid>
+
+    <Border Grid.Row="1" Background="{StaticResource SurfaceBrush}" IsVisible="{Binding IsEmpty}"
+            CornerRadius="10" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock Classes="muted" Text="Заявки не найдены. Измените фильтры и повторите поиск." />
+    </Border>
+  </Grid>
+</UserControl>

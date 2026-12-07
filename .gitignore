@@ -35,3 +35,10 @@ test-results.xml
 Thumbs.db
 .vscode/
 .idea/
+
+# C# desktop client
+desktop-csharp/**/bin/
+desktop-csharp/**/obj/
+desktop-csharp/**/TestResults/
+desktop-csharp/**/.vs/
+desktop-csharp/**/*.user

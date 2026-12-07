@@ -22,7 +22,8 @@
 - .NET SDK 10.0.100 или новее (`global.json` разрешает `latestFeature`).
 - Windows 10/11, Linux с X11/Wayland или macOS.
 - Запущенный API ТОиР-Проф. По умолчанию клиент использует
-  `http://127.0.0.1:8000/api/v1`; адрес можно изменить на экране входа.
+  `http://127.0.0.1:8000/api/v1`; адрес можно изменить на экране входа или
+  переменной `TOIR_API_URL` (например, `http://127.0.0.1:5188/api/v1`).
 
 ## Сборка
 
@@ -34,7 +35,14 @@ dotnet build .\Toir.Prof.Desktop.sln -c Release
 ## Запуск
 
 ```powershell
+$env:TOIR_API_URL = 'http://127.0.0.1:5188/api/v1'
 dotnet run --project .\src\Toir.Prof.Desktop\Toir.Prof.Desktop.csproj -c Release
+```
+
+Из корня проекта десктоп можно поднять вместе с C# API:
+
+```powershell
+.\start.cmd -WithCSharp -Desktop
 ```
 
 Демонстрационная учётная запись: `admin@toir-prof.ru` / `toir2027`.
@@ -96,8 +104,10 @@ dotnet run --project .\src\Toir.Api -- --seed
 dotnet run --project .\src\Toir.Api
 ```
 
-API поднимется на `http://127.0.0.1:8000`; для другого порта задайте
-`ASPNETCORE_URLS=http://127.0.0.1:18000`.
+При `dotnet run` API поднимется на `http://127.0.0.1:5188` (профиль из
+`launchSettings.json`); для другого порта задайте
+`ASPNETCORE_URLS=http://127.0.0.1:18000` и передайте этот адрес десктопу через
+`TOIR_API_URL`.
 
 ## Примечания
 

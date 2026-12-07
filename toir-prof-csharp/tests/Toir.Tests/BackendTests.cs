@@ -769,6 +769,80 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
         await Send("GET", $"work-orders/{orderId}/photos", status: 404, token: await Token("kuznetsov"));
     }
 
+    private const string PngSample = "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAE0lEQVR4nGOUs4ligAEmOAsvBwAj8AC8M1fq5gAAAABJRU5ErkJggg==";
+    private const string JpegSample = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAEAAQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDzWiiivSOA/9k=";
+
+    private async Task<JsonNode> UploadPhoto(string orderId, byte[] content, string kind, string fileName, string token,
+        string? operationId = null, int status = 201)
+    {
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(content);
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        form.Add(file, "file", fileName);
+        form.Add(new StringContent(kind), "kind");
+        if (operationId is not null)
+            form.Add(new StringContent(operationId), "operationId");
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/work-orders/{orderId}/photos") { Content = form };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await client.SendAsync(request);
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.True((int)response.StatusCode == status, text);
+        return JsonNode.Parse(text)!;
+    }
+
+    [Fact]
+    public async Task WorkOrderPhotoUpload()
+    {
+        var png = Convert.FromBase64String(PngSample);
+        var jpeg = Convert.FromBase64String(JpegSample);
+        var admin = await Token();
+        var order = await Create(admin);
+        var orderId = order["id"]!.GetValue<string>();
+
+        // В статусе created снимки ещё недоступны.
+        await UploadPhoto(orderId, png, "before", "defect.png", admin, "op-1", 409);
+
+        await Send("POST", $"work-orders/{orderId}/assign", new { brigadeId = "BR-1" }, token: admin);
+        var created = (await UploadPhoto(orderId, png, "before", "defect.png", admin, "op-1"))["data"]!;
+        Assert.Equal("before", created["kind"]!.GetValue<string>());
+        Assert.Equal("image/png", created["mimeType"]!.GetValue<string>());
+        Assert.Equal("defect.png", created["fileName"]!.GetValue<string>());
+        var photoId = created["id"]!.GetValue<string>();
+
+        // Повтор с тем же operationId и тем же содержимым возвращает тот же снимок.
+        var duplicate = (await UploadPhoto(orderId, png, "before", "defect.png", admin, "op-1"))["data"]!;
+        Assert.Equal(photoId, duplicate["id"]!.GetValue<string>());
+
+        // Тот же operationId с другим содержимым — конфликт.
+        await UploadPhoto(orderId, jpeg, "before", "other.jpg", admin, "op-1", 409);
+        // Не изображение и слишком большой файл отклоняются.
+        await UploadPhoto(orderId, Encoding.UTF8.GetBytes("not an image"), "before", "x.png", admin, "op-2", 400);
+        var huge = new byte[5 * 1024 * 1024 + 1];
+        png.CopyTo(huge, 0);
+        await UploadPhoto(orderId, huge, "before", "huge.png", admin, "op-3", 400);
+        // Фото «после» до начала работ недоступно.
+        await UploadPhoto(orderId, png, "after", "after.png", admin, "op-4", 409);
+
+        await Send("POST", $"work-orders/{orderId}/start", token: admin);
+        var after = (await UploadPhoto(orderId, jpeg, "after", "after.jpg", admin, "op-4"))["data"]!;
+        Assert.Equal("after", after["kind"]!.GetValue<string>());
+        Assert.Equal("image/jpeg", after["mimeType"]!.GetValue<string>());
+
+        var photos = (await Send("GET", $"work-orders/{orderId}/photos", token: admin))["data"]!.AsArray();
+        Assert.Equal(2, photos.Count);
+
+        using var fileRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/work-orders/{orderId}/photos/{photoId}/file");
+        fileRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", admin);
+        using var fileResponse = await client.SendAsync(fileRequest);
+        Assert.Equal(HttpStatusCode.OK, fileResponse.StatusCode);
+        Assert.Equal("image/png", fileResponse.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(png, await fileResponse.Content.ReadAsByteArrayAsync());
+
+        // Бригадир BR-1 может приложить фото, рядовой член бригады — нет.
+        await UploadPhoto(orderId, png, "after", "leader.png", await Token("kuznetsov"), "op-5");
+        await UploadPhoto(orderId, png, "after", "member.png", await Token("volkov"), "op-6", 403);
+    }
+
     [Fact]
     public async Task AllContractOperationsRegistered()
     {
@@ -782,7 +856,7 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
             foreach (var (method, _) in item!.AsObject())
                 if (new[] { "get", "post", "put", "delete", "patch" }.Contains(method))
                     Assert.Contains(registered, x => x.Method == method.ToUpperInvariant() && Normalize(x.Path) == Normalize(path[7..]));
-        Assert.Equal(71, registered.Count);
+        Assert.Equal(72, registered.Count);
     }
 }
 

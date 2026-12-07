@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 
 namespace Toir.Api;
@@ -122,6 +124,72 @@ public static class WorkOrders
                 };
             });
         });
+        api.Map(g, "POST", "/work-orders/{item_id}/photos", async c =>
+        {
+            c.Require("admin", "master", "brigade_member");
+            if (c.User.Str("role") == "brigade_member")
+            {
+                var leader = await c.Db.One("SELECT id FROM brigades WHERE id=$1 AND leader_id=$2 AND active", c.User["brigade_id"], c.User["id"]);
+                if (leader is null)
+                    throw new ApiError(403, "Изменение заявки доступно только бригадиру");
+            }
+            var order = await Domain.Order(c, c.Id, true);
+            if (!c.Http.Request.HasFormContentType)
+                throw new ApiError(400, "Ожидается multipart/form-data");
+            var form = await c.Http.Request.ReadFormAsync();
+            var file = form.Files.GetFile("file") ?? throw new ApiError(400, "Необходимо поле file");
+            var kind = (form["kind"].FirstOrDefault() ?? "").Trim();
+            if (kind is not ("before" or "after"))
+                throw new ApiError(400, "Поле kind: before или after");
+            var operation = (form["operationId"].FirstOrDefault() ?? "").Trim();
+            if (operation.Length > 128)
+                throw new ApiError(400, "operationId: максимум 128 символов");
+            if (file.Length is 0 or > 5 * 1024 * 1024)
+                throw new ApiError(400, "Фото: допустимый размер до 5 МБ");
+
+            using var stream = new MemoryStream();
+            await file.CopyToAsync(stream);
+            var content = stream.ToArray();
+            var (mime, suffix) = PhotoFormat(content);
+            var checksum = Convert.ToHexStringLower(SHA256.HashData(content));
+            if (operation.Length == 0)
+                operation = Guid.NewGuid().ToString();
+
+            var previous = await c.Db.One("SELECT * FROM work_order_photos WHERE actor_id=$1 AND operation_id=$2", c.User["id"], operation);
+            if (previous is not null)
+            {
+                if (previous.Str("order_id") != c.Id || previous.Str("kind") != kind || previous.Str("content_hash") != checksum)
+                    throw new ApiError(409, "Идентификатор операции уже использован для другого снимка");
+                return PhotoWire(previous);
+            }
+
+            var status = order.Str("status");
+            if (kind == "before" && status is not ("assigned" or "in_progress"))
+                throw new ApiError(409, "Фото дефекта недоступно на этом этапе");
+            if (kind == "after" && status is not ("in_progress" or "completed"))
+                throw new ApiError(409, "Сначала начните работу");
+
+            var name = Path.GetFileName((file.FileName ?? "photo").Replace('\\', '/'));
+            if (name.Length == 0)
+                name = "photo" + suffix;
+            name = name[..Math.Min(name.Length, 180)];
+            if (!name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) && !name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
+                && !name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                name = "photo" + suffix;
+
+            var row = await c.Db.Insert("work_order_photos", new Row
+            {
+                ["order_id"] = c.Id,
+                ["actor_id"] = c.User["id"],
+                ["operation_id"] = operation,
+                ["kind"] = kind,
+                ["file_name"] = name,
+                ["mime_type"] = mime,
+                ["content"] = content,
+                ["content_hash"] = checksum
+            });
+            return PhotoWire(row);
+        }, status: 201);
         api.Map(g, "GET", "/work-orders/{item_id}/photos/{photo_id}/file", async c =>
         {
             await Domain.Order(c, c.Id);
@@ -130,6 +198,118 @@ public static class WorkOrders
                 ?? throw new ApiError(404, "Фото не найдено");
             return Results.File((byte[])photo["content"]!, photo.Str("mime_type"), photo.Str("file_name"));
         });
+    }
+    private static object PhotoWire(Row x) => new
+    {
+        id = x.Str("id"),
+        orderId = x.Str("order_id"),
+        kind = x.Str("kind"),
+        fileName = x.Str("file_name"),
+        mimeType = x.Str("mime_type"),
+        createdAt = x["created_at"],
+        url = $"/api/v1/work-orders/{x.Str("order_id")}/photos/{x.Str("id")}/file"
+    };
+    private static (string Mime, string Suffix) PhotoFormat(byte[] content)
+    {
+        if (IsPng(content))
+        {
+            ValidatePng(content);
+            return ("image/png", ".png");
+        }
+        if (IsJpeg(content))
+        {
+            ValidateJpeg(content);
+            return ("image/jpeg", ".jpg");
+        }
+        throw new ApiError(400, "Поддерживаются фотографии JPEG и PNG");
+    }
+    private static bool IsPng(byte[] data) =>
+        data.Length > 8 && data[0] == 0x89 && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47
+        && data[4] == 0x0D && data[5] == 0x0A && data[6] == 0x1A && data[7] == 0x0A;
+    private static bool IsJpeg(byte[] data) =>
+        data.Length > 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF;
+    private static void ValidatePng(byte[] data)
+    {
+        var pos = 8;
+        var first = true;
+        var done = false;
+        while (pos + 12 <= data.Length)
+        {
+            var length = BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(pos, 4));
+            if (length < 0 || pos + 12 + length > data.Length)
+                throw new ApiError(400, "Фото повреждено или имеет недопустимый формат");
+            var type = data.AsSpan(pos + 4, 4);
+            if (first && (length != 13 || !type.SequenceEqual("IHDR"u8)))
+                throw new ApiError(400, "Фото повреждено или имеет недопустимый формат");
+            first = false;
+            if (type.SequenceEqual("IHDR"u8))
+                CheckDimensions(BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(pos + 8, 4)),
+                    BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(pos + 12, 4)));
+            var crc = Crc32(data.AsSpan(pos + 4, 4 + length));
+            if (BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(pos + 8 + length, 4)) != crc)
+                throw new ApiError(400, "Фото повреждено или имеет недопустимый формат");
+            pos += 12 + length;
+            if (type.SequenceEqual("IEND"u8))
+            {
+                done = true;
+                break;
+            }
+        }
+        if (!done || first || pos != data.Length)
+            throw new ApiError(400, "Фото повреждено или имеет недопустимый формат");
+    }
+    private static void ValidateJpeg(byte[] data)
+    {
+        if (data[^2] != 0xFF || data[^1] != 0xD9)
+            throw new ApiError(400, "Фото повреждено или имеет недопустимый формат");
+        var pos = 2;
+        var hasFrame = false;
+        while (pos + 4 <= data.Length)
+        {
+            if (data[pos] != 0xFF)
+                throw new ApiError(400, "Фото повреждено или имеет недопустимый формат");
+            var marker = data[pos + 1];
+            if (marker is 0xD9 or 0xDA)
+                break;
+            if (marker is 0x01 or >= 0xD0 and <= 0xD7)
+            {
+                pos += 2;
+                continue;
+            }
+            var length = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(pos + 2, 2));
+            if (length < 2 || pos + 2 + length > data.Length)
+                throw new ApiError(400, "Фото повреждено или имеет недопустимый формат");
+            if (marker is 0xC0 or 0xC1 or 0xC2 or 0xC3 or 0xC5 or 0xC6 or 0xC7 or 0xC9 or 0xCA or 0xCB or 0xCD or 0xCE or 0xCF)
+            {
+                if (length < 7)
+                    throw new ApiError(400, "Фото повреждено или имеет недопустимый формат");
+                var height = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(pos + 5, 2));
+                var width = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(pos + 7, 2));
+                CheckDimensions(width, height);
+                hasFrame = true;
+            }
+            pos += 2 + length;
+        }
+        if (!hasFrame)
+            throw new ApiError(400, "Фото повреждено или имеет недопустимый формат");
+    }
+    private static void CheckDimensions(int width, int height)
+    {
+        if (width <= 0 || height <= 0)
+            throw new ApiError(400, "Фото повреждено или имеет недопустимый формат");
+        if ((long)width * height > 25_000_000)
+            throw new ApiError(400, "Разрешение фото: не более 25 мегапикселей");
+    }
+    private static uint Crc32(ReadOnlySpan<byte> data)
+    {
+        var crc = 0xFFFFFFFFu;
+        foreach (var b in data)
+        {
+            crc ^= b;
+            for (var i = 0; i < 8; i++)
+                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+        }
+        return ~crc;
     }
     private static void OwnEngineer(Call c, Row w)
     {

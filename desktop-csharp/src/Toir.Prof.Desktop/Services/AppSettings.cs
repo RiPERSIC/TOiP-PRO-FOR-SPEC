@@ -31,6 +31,14 @@ public sealed class AppSettings
 
     public void Load()
     {
+        LoadFile();
+        var overrideUrl = Environment.GetEnvironmentVariable("TOIR_API_URL");
+        if (!string.IsNullOrWhiteSpace(overrideUrl))
+            BaseUrl = NormalizeOrDefault(overrideUrl.Trim());
+    }
+
+    private void LoadFile()
+    {
         try
         {
             if (!File.Exists(_path))

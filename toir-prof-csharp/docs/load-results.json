@@ -1,0 +1,15 @@
+{
+  "distinct_users": 100,
+  "equipment_rows": 10000,
+  "concurrent_requests": 100,
+  "http_200": 100,
+  "wall_seconds": 0.291,
+  "median_ms": 179.67,
+  "p95_ms": 193.6,
+  "export_bytes": {
+    "pdf": 24493,
+    "csv": 2200,
+    "xlsx": 7951
+  },
+  "argon2_compatibility_both_directions": true
+}

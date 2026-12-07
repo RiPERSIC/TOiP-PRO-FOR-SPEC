@@ -1,0 +1,688 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json.Nodes;
+using ClosedXML.Excel;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Toir.Api;
+
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
+namespace Toir.Tests;
+
+public sealed class Server : IAsyncLifetime
+{
+    public WebApplicationFactory<Program> Factory { get; private set; } = null!;
+    public AppSettings Settings { get; private set; } = null!;
+    public NpgsqlDataSource Source { get; private set; } = null!;
+    public async Task InitializeAsync()
+    {
+        var url = Environment.GetEnvironmentVariable("TEST_DATABASE_URL") ?? throw new InvalidOperationException("Set TEST_DATABASE_URL to a disposable database named toir_test*. Tests truncate only this database.");
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "sql", "schema.sql")))
+            root = Directory.GetParent(root)?.FullName ?? throw new InvalidOperationException("Cannot locate project root");
+        Environment.SetEnvironmentVariable("DATABASE_URL", url);
+        Environment.SetEnvironmentVariable("JWT_SECRET", "isolated-csharp-tests-secret-at-least-32-characters");
+        Environment.SetEnvironmentVariable("TOIR_ROOT", root);
+        Environment.SetEnvironmentVariable("RATE_LIMIT", "10000");
+        Environment.SetEnvironmentVariable("LOGIN_RATE_LIMIT", "10000");
+        Environment.SetEnvironmentVariable("DISABLE_HOUSEKEEPING", "1");
+        Settings = AppSettings.Load(root);
+        if (!new NpgsqlConnectionStringBuilder(Settings.ConnectionString).Database!.StartsWith("toir_test", StringComparison.Ordinal))
+            throw new InvalidOperationException("Refusing to truncate a non-test database");
+        Source = NpgsqlDataSource.Create(Settings.ConnectionString);
+        await Bootstrap.Migrate(Settings, Source);
+        Factory = new WebApplicationFactory<Program>();
+    }
+    public async Task Reset()
+    {
+        await using (var conn = await Source.OpenConnectionAsync())
+        {
+            var db = new Db(conn);
+            var tables = await db.Query("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename<>'schema_migrations'");
+            await db.Query("TRUNCATE " + string.Join(',', tables.Select(x => Db.Ident(x.Str("tablename")))) + " RESTART IDENTITY CASCADE");
+        }
+        await Bootstrap.Seed(Settings, Source);
+    }
+    public async Task DisposeAsync()
+    {
+        Factory.Dispose();
+        await Source.DisposeAsync();
+    }
+}
+
+public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncLifetime
+{
+    private HttpClient client = null!;
+    public async Task InitializeAsync()
+    {
+        await server.Reset();
+        client = server.Factory.CreateClient();
+    }
+    public Task DisposeAsync()
+    {
+        client.Dispose();
+        return Task.CompletedTask;
+    }
+    private async Task<JsonNode> Send(string method, string path, object? body = null, int status = 200, string? token = null, string? key = null)
+    {
+        using var request = new HttpRequestMessage(new HttpMethod(method), path.StartsWith('/') ? path : "/api/v1/" + path);
+        if (body is not null)
+            request.Content = JsonContent.Create(body);
+        if (token is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (key is not null)
+            request.Headers.Add("Idempotency-Key", key);
+        using var response = await client.SendAsync(request);
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.True((int)response.StatusCode == status, $"{method} {path}: expected {status}, got {(int)response.StatusCode}. {text}");
+        return JsonNode.Parse(text)!;
+    }
+    private async Task<string> Token(string name = "admin") => (await Send("POST", "auth/login", new { email = name + "@toir-prof.ru", password = "toir2027" }))["data"]!["accessToken"]!.GetValue<string>();
+    private async Task<DbLease> Db() => await DbLease.Open(server.Source);
+    private async Task<JsonNode> Create(string token, string equipment = "EQ-001", int offset = 1, string priority = "high", string? key = null)
+    {
+        var start = DateTime.UtcNow.AddDays(offset);
+        var result = await Send("POST", "work-orders", new
+        {
+            equipmentId = equipment,
+            type = "emergency",
+            priority,
+            description = "Требуется ремонт оборудования",
+            reason = "Износ",
+            plannedStart = start,
+            plannedEnd = start.AddHours(2)
+        }, 201, token, key);
+        return result["data"]!;
+    }
+    private async Task<string> Running(string token, string eq = "EQ-001", string brigade = "BR-1", int offset = 1)
+    {
+        var w = await Create(token, eq, offset);
+        var id = w["id"]!.GetValue<string>();
+        await Send("POST", $"work-orders/{id}/assign", new
+        {
+            brigadeId = brigade
+        }, token: token);
+        await Send("POST", $"work-orders/{id}/start", token: token);
+        return id;
+    }
+    [Fact]
+    public async Task LoginAndAlias()
+    {
+        var token = await Token();
+        var me = await Send("GET", "/api/auth/me", token: token);
+        Assert.Equal("Администратор системы", me["data"]!["fullName"]!.GetValue<string>());
+        Assert.DoesNotContain("password", me.ToJsonString(), StringComparison.OrdinalIgnoreCase);
+    }
+    [Fact]
+    public async Task BadLoginAndBlocked()
+    {
+        await using var db = await Db();
+        await db.Value.Query("UPDATE users SET active=false WHERE id='US-6'");
+        await Send("POST", "auth/login", new
+        {
+            email = "ivanov@toir-prof.ru",
+            password = "toir2027"
+        }, 403);
+        await Send("POST", "auth/login", new
+        {
+            email = "ivanov@toir-prof.ru",
+            password = "incorrect"
+        }, 401);
+    }
+    [Fact]
+    public async Task MissingTokenAndValidation()
+    {
+        var r = await Send("GET", "equipment", status: 401);
+        Assert.Null(r["data"]);
+        var token = await Token();
+        await Send("POST", "work-orders", new
+        {
+            equipmentId = "EQ-001"
+        }, 400, token);
+    }
+    [Fact]
+    public async Task RefreshRotationAndLogout()
+    {
+        var login = (await Send("POST", "auth/login", new
+        {
+            email = "admin@toir-prof.ru",
+            password = "toir2027"
+        }))["data"]!;
+        var refresh = login["refreshToken"]!.GetValue<string>();
+        var next = await Send("POST", "auth/refresh", new
+        {
+            refreshToken = refresh
+        });
+        await Send("POST", "auth/refresh", new
+        {
+            refreshToken = refresh
+        }, 401);
+        await Send("POST", "auth/refresh", new
+        {
+            refreshToken = login["accessToken"]!.GetValue<string>()
+        }, 401);
+        var token = next["data"]!["accessToken"]!.GetValue<string>();
+        await Send("POST", "auth/logout", token: token);
+        await Send("GET", "auth/me", status: 401, token: token);
+        await Send("POST", "auth/logout");
+    }
+    [Theory]
+    [InlineData("ivanov", 5)]
+    [InlineData("petrov", 5)]
+    [InlineData("sidorov", 5)]
+    [InlineData("admin", 15)]
+    public async Task EquipmentScope(string user, int count)
+    {
+        var token = await Token(user);
+        var result = await Send("GET", "equipment", token: token);
+        Assert.Equal(count, result["data"]!["total"]!.GetValue<int>());
+        Assert.NotNull(result["data"]!["pageSize"]);
+        if (user == "ivanov")
+            await Send("GET", "equipment/EQ-006", status: 404, token: token);
+    }
+    [Fact]
+    public async Task BrigadeScopeAndPrivacy()
+    {
+        var admin = await Token();
+        var a = (await Create(admin))["id"]!.GetValue<string>();
+        var b = (await Create(admin, "EQ-006"))["id"]!.GetValue<string>();
+        await Send("POST", $"work-orders/{a}/assign", new
+        {
+            brigadeId = "BR-1"
+        }, token: admin);
+        await Send("POST", $"work-orders/{b}/assign", new
+        {
+            brigadeId = "BR-2"
+        }, token: admin);
+        var token = await Token("kuznetsov");
+        await Send("GET", $"work-orders/{b}", status: 404, token: token);
+        var rows = (await Send("GET", "work-orders", token: token))["data"]!["items"]!.AsArray();
+        Assert.All(rows, w => Assert.Equal("BR-1", w!["brigadeId"]!.GetValue<string>()));
+        await Send("GET", "users", status: 403, token: token);
+        Assert.Empty((await Send("GET", "search?q=admin", token: token))["data"]!["users"]!.AsArray());
+    }
+    [Fact]
+    public async Task ManagerReadOnly()
+    {
+        await Send("POST", "work-orders", new
+        {
+            equipmentId = "EQ-001",
+            type = "current",
+            priority = "low",
+            description = "Проверка"
+        }, 403, await Token("egorov"));
+    }
+    [Fact]
+    public async Task RepairLifecycleAndStock()
+    {
+        var t = await Token("ivanov");
+        var id = await Running(t);
+        await Send("POST", $"work-orders/{id}/cancel", new
+        {
+            reason = "Отмена"
+        }, 409, t);
+        await Send("POST", $"work-orders/{id}/await-parts", new
+        {
+            reason = "Нужен ремень"
+        }, token: t);
+        await Send("POST", $"work-orders/{id}/start", token: t);
+        var body = new
+        {
+            report = "Ремень заменён",
+            materials = new[] { new { materialId = "M-004", quantity = 1 }, new { materialId = "M-004", quantity = 1 } }
+        };
+        await Send("POST", $"work-orders/{id}/complete", body, token: t);
+        await Send("POST", $"work-orders/{id}/complete", body, 409, t);
+        var detail = (await Send("GET", $"work-orders/{id}", token: t))["data"]!;
+        Assert.Equal(2m, detail["materials"]![0]!["quantity"]!.GetValue<decimal>());
+        Assert.Equal(1200m, detail["materials"]![0]!["priceAtWriteOff"]!.GetValue<decimal>());
+        Assert.True(detail["timeline"]!.AsArray().Count >= 5);
+        await Send("POST", $"work-orders/{id}/close", token: t);
+        await using var db = await Db();
+        Assert.Equal(8, (await db.Value.One("SELECT quantity FROM materials WHERE id='M-004'"))!.Num("quantity"));
+        Assert.Equal("active", (await db.Value.One("SELECT status FROM equipment WHERE id='EQ-001'"))!.Str("status"));
+    }
+    [Fact]
+    public async Task CompleteAtomicRollback()
+    {
+        var t = await Token();
+        var id = await Running(t);
+        await Send("POST", $"work-orders/{id}/complete", new
+        {
+            report = "Ремонт",
+            materials = new[] { new { materialId = "M-001", quantity = 2 }, new { materialId = "M-005", quantity = 9999 } }
+        }, 409, t);
+        await using var db = await Db();
+        Assert.Equal(200, (await db.Value.One("SELECT quantity FROM materials WHERE id='M-001'"))!.Num("quantity"));
+        Assert.Equal("in_progress", (await db.Value.One("SELECT status FROM work_orders WHERE id=$1", id))!.Str("status"));
+        Assert.Equal(0, (await db.Value.One("SELECT count(*) n FROM material_usages WHERE work_order_id=$1", id))!.Num("n"));
+    }
+    [Fact]
+    public async Task EngineerCannotWriteOff()
+    {
+        var id = await Running(await Token());
+        await Send("POST", $"work-orders/{id}/materials", new
+        {
+            materialId = "M-001",
+            quantity = 1
+        }, 403, await Token("belov"));
+    }
+    [Fact]
+    public async Task IdempotentCreateAndComplete()
+    {
+        var t = await Token();
+        var body = new
+        {
+            equipmentId = "EQ-001",
+            type = "current",
+            priority = "low",
+            description = "Проверка"
+        };
+        var a = await Send("POST", "work-orders", body, 201, t, "create-once");
+        var b = await Send("POST", "work-orders", body, 201, t, "create-once");
+        Assert.Equal(a["data"]!["id"]!.ToString(), b["data"]!["id"]!.ToString());
+        await Send("POST", "work-orders", new
+        {
+            equipmentId = "EQ-001",
+            type = "current",
+            priority = "high",
+            description = "Иное"
+        }, 409, t, "create-once");
+        var id = await Running(t, "EQ-002", offset: 3);
+        var done = new
+        {
+            report = "Готово",
+            materials = new[] { new { materialId = "M-001", quantity = 5 } }
+        };
+        await Send("POST", $"work-orders/{id}/complete", done, token: t, key: "complete-once");
+        await Send("POST", $"work-orders/{id}/complete", done, token: t, key: "complete-once");
+        await using var db = await Db();
+        Assert.Equal(195, (await db.Value.One("SELECT quantity FROM materials WHERE id='M-001'"))!.Num("quantity"));
+    }
+    [Fact]
+    public async Task BrigadeOverlapAndWrongWorkshop()
+    {
+        var t = await Token();
+        var a = (await Create(t))["id"]!.ToString();
+        var b = (await Create(t, "EQ-002"))["id"]!.ToString();
+        var c = (await Create(t, "EQ-006"))["id"]!.ToString();
+        await Send("POST", $"work-orders/{a}/assign", new
+        {
+            brigadeId = "BR-1"
+        }, token: t);
+        await Send("POST", $"work-orders/{b}/assign", new
+        {
+            brigadeId = "BR-1"
+        }, 409, t);
+        await Send("POST", $"work-orders/{c}/assign", new
+        {
+            brigadeId = "BR-1"
+        }, 409, t);
+    }
+    [Fact]
+    public async Task ConcurrentLastMaterial()
+    {
+        var t = await Token();
+        var a = await Running(t);
+        var b = await Running(t, "EQ-006", "BR-2", 2);
+        await using (var db = await Db())
+            await db.Value.Query("UPDATE materials SET quantity=1 WHERE id='M-005'");
+        async Task<int> Complete(string id)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/work-orders/{id}/complete") { Content = JsonContent.Create(new { report = "Готово", materials = new[] { new { materialId = "M-005", quantity = 1 } } }) };
+            req.Headers.Authorization = new("Bearer", t);
+            using var r = await client.SendAsync(req);
+            return (int)r.StatusCode;
+        }
+        var codes = await Task.WhenAll(Complete(a), Complete(b));
+        Assert.Equal([200, 409], codes.Order().ToArray());
+        await using var check = await Db();
+        Assert.Equal(0, (await check.Value.One("SELECT quantity FROM materials WHERE id='M-005'"))!.Num("quantity"));
+    }
+    [Fact]
+    public async Task ScheduleWorkflow()
+    {
+        var t = await Token("ivanov");
+        await Send("POST", "maintenance-schedule/SCH-003/create-request", status: 404, token: t);
+        var r = await Send("POST", "maintenance-schedule/SCH-005/create-request", status: 201, token: t);
+        var id = r["data"]!["id"]!.ToString();
+        await Send("POST", "maintenance-schedule/SCH-005/create-request", status: 409, token: t);
+        await Send("POST", $"work-orders/{id}/start", token: t);
+        await Send("POST", $"work-orders/{id}/complete", new
+        {
+            report = "ТО выполнено"
+        }, token: t);
+        await Send("POST", $"work-orders/{id}/close", token: t);
+        await using var db = await Db();
+        Assert.Equal("completed", (await db.Value.One("SELECT status FROM schedules WHERE id='SCH-005'"))!.Str("status"));
+        Assert.NotNull((await db.Value.One("SELECT next_maintenance_date('EQ-001','TO-1') d"))!["d"]);
+    }
+    [Theory]
+    [InlineData("pdf")]
+    [InlineData("csv")]
+    [InlineData("xlsx")]
+    public async Task RealExportsAndExpiry(string format)
+    {
+        var t = await Token();
+        var result = (await Send("POST", "export/report", new
+        {
+            type = "requests",
+            format
+        }, 201, t))["data"]!;
+        using var r = await client.GetAsync(result["url"]!.ToString());
+        var bytes = await r.Content.ReadAsByteArrayAsync();
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal(bytes.Length, result["size"]!.GetValue<int>());
+        Assert.Equal("attachment", r.Content.Headers.ContentDisposition!.DispositionType);
+        if (format == "pdf")
+            Assert.StartsWith("%PDF-", Encoding.ASCII.GetString(bytes[..8]));
+        if (format == "csv")
+            Assert.Equal([0xef, 0xbb, 0xbf], bytes[..3].Select(b => (int)b).ToArray());
+        if (format == "xlsx")
+        {
+            using var wb = new XLWorkbook(new MemoryStream(bytes));
+            Assert.True(wb.Worksheets.First().LastRowUsed()!.RowNumber() >= 2);
+        }
+        await using (var db = await Db())
+            await db.Value.Query("UPDATE export_files SET expires_at=now()-interval '1 second'");
+        await Send("GET", result["url"]!.ToString(), status: 404);
+    }
+    [Fact]
+    public async Task ImportAtomicAndValidCsv()
+    {
+        var t = await Token();
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Материалы");
+        var names = new[] { "name", "unit", "quantity", "minQuantity", "price", "code" };
+        for (var i = 0; i < names.Length; i++)
+            ws.Cell(1, i + 1).Value = names[i];
+        ws.Cell(2, 1).Value = "Новый фильтр";
+        ws.Cell(2, 2).Value = "шт";
+        ws.Cell(2, 3).Value = 3;
+        ws.Cell(2, 4).Value = 5;
+        ws.Cell(2, 5).Value = 20;
+        ws.Cell(2, 6).Value = "NEW-MAT";
+        ws.Cell(3, 1).Value = "Ошибка";
+        ws.Cell(3, 2).Value = "шт";
+        ws.Cell(3, 3).Value = -1;
+        ws.Cell(3, 4).Value = 5;
+        ws.Cell(3, 5).Value = 20;
+        ws.Cell(3, 6).Value = "BAD-MAT";
+        using var stream = new MemoryStream();
+        wb.SaveAs(stream);
+        await Upload(t, "materials.xlsx", stream.ToArray(), 400);
+        await using (var db = await Db())
+            Assert.Equal(0, (await db.Value.One("SELECT count(*) n FROM materials WHERE code='NEW-MAT'"))!.Num("n"));
+        await Upload(t, "m.csv", Encoding.UTF8.GetBytes("name;unit;quantity;minQuantity;price;code\r\nНовый фильтр;шт;3;5;20;NEW-MAT\r\n"), 200);
+    }
+    private async Task Upload(string token, string name, byte[] content, int status)
+    {
+        using var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(content), "file", name);
+        using var req = new HttpRequestMessage(HttpMethod.Post, "/api/v1/import/materials") { Content = form };
+        req.Headers.Authorization = new("Bearer", token);
+        using var response = await client.SendAsync(req);
+        Assert.True((int)response.StatusCode == status, await response.Content.ReadAsStringAsync());
+    }
+    [Theory]
+    [InlineData("dashboard")]
+    [InlineData("dashboard/violations")]
+    [InlineData("analytics/dashboard")]
+    [InlineData("analytics/requests-by-status")]
+    [InlineData("analytics/requests-slices")]
+    [InlineData("analytics/downtime")]
+    [InlineData("analytics/downtime/EQ-002")]
+    [InlineData("analytics/materials")]
+    [InlineData("analytics/schedule-completion")]
+    [InlineData("analytics/brigades")]
+    [InlineData("maintenance-schedule/upcoming")]
+    [InlineData("maintenance-schedule/overdue")]
+    [InlineData("brigades")]
+    [InlineData("workshops")]
+    [InlineData("notifications")]
+    [InlineData("audit")]
+    public async Task ReadEndpoints(string path)
+    {
+        await Send("GET", path, token: await Token());
+    }
+    [Fact]
+    public async Task NotificationsPrivateAndDeduplicated()
+    {
+        await using (var db = await Db())
+            await db.Value.Query("UPDATE materials SET quantity=1 WHERE id='M-004'");
+        await Housekeeping.Tick(server.Source);
+        await Housekeeping.Tick(server.Source);
+        var t = await Token("ivanov");
+        var list = (await Send("GET", "notifications", token: t))["data"]!.AsArray();
+        Assert.Single(list, x => x!["type"]!.ToString() == "material" && x["body"]!.ToString().Contains("Ремень"));
+        await Send("POST", "notifications/" + list[0]!["id"] + "/read", status: 404, token: await Token("petrov"));
+    }
+    [Fact]
+    public async Task DatabaseRulesAndStoredReport()
+    {
+        await using var lease = await Db();
+        var db = lease.Value;
+        await Assert.ThrowsAsync<PostgresException>(() => db.Query("UPDATE equipment SET started_on=CURRENT_DATE+1 WHERE id='EQ-001'"));
+        await db.Query("UPDATE equipment SET status='decommissioned' WHERE id='EQ-004'");
+        await Assert.ThrowsAsync<PostgresException>(() => db.Query("UPDATE equipment SET status='active' WHERE id='EQ-004'"));
+        Assert.Equal(3, (await db.One("SELECT equipment_downtime_hours('EQ-002',now()-interval '30 days',now()) n"))!.Num("n"));
+        var r = await db.One("CALL workshop_report('WS-1',now()-interval '30 days',now(),NULL)");
+        Assert.Equal(5, JsonNode.Parse(r!.Str("result"))!["equipment_count"]!.GetValue<int>());
+        await Assert.ThrowsAsync<PostgresException>(() => db.Query("UPDATE work_orders SET actual_end=actual_start-interval '1 second' WHERE id='DEMO-CLOSED-1'"));
+    }
+    [Fact]
+    public async Task LowStockAndHistoricPrice()
+    {
+        var t = await Token();
+        var id = await Running(t);
+        await using (var db = await Db())
+            await db.Value.Query("UPDATE materials SET quantity=2,min_quantity=5 WHERE id='M-004'");
+        await Send("POST", $"work-orders/{id}/complete", new
+        {
+            report = "Готово",
+            materials = new[] { new { materialId = "M-004", quantity = 1 } }
+        }, token: t);
+        await using var check = await Db();
+        await check.Value.Query("UPDATE materials SET price=9999 WHERE id='M-004'");
+        Assert.Equal(1200, (await check.Value.One("SELECT unit_price FROM material_usages WHERE work_order_id=$1", id))!.Num("unit_price"));
+    }
+    [Fact]
+    public async Task CatalogMutations()
+    {
+        var t = await Token();
+        var b = new
+        {
+            name = "Новый станок",
+            model = "Н-1",
+            workshopId = "WS-1",
+            commissioningDate = "2020-01-01",
+            inventoryNumber = "NEW-EQ"
+        };
+        var id = (await Send("POST", "equipment", b, 201, t))["data"]!["id"]!.ToString();
+        await Send("POST", "equipment", b, 409, t);
+        await Send("PUT", "equipment/" + id, new
+        {
+            manufacturer = "Завод"
+        }, token: t);
+        await Send("DELETE", "equipment/" + id, token: t);
+        await Send("GET", "equipment/" + id, status: 404, token: t);
+        var mt = (await Send("POST", "maintenance-types", new
+        {
+            name = "Осмотр по факту",
+            periodicityDays = 0,
+            durationHours = 2
+        }, 201, t))["data"]!["id"]!.ToString();
+        await Send("PUT", "maintenance-types/" + mt, new
+        {
+            durationHours = 3
+        }, token: t);
+        await Send("DELETE", "maintenance-types/" + mt, token: t);
+        await Send("DELETE", "maintenance-types/TO-1", status: 409, token: t);
+        var mat = (await Send("POST", "materials", new
+        {
+            name = "Фильтр новый",
+            unit = "шт",
+            quantity = 3,
+            minQuantity = 5,
+            price = 20
+        }, 201, t))["data"]!["id"]!.ToString();
+        await Send("PUT", "materials/" + mat, new
+        {
+            price = 25
+        }, token: t);
+    }
+    [Fact]
+    public async Task UserManagement()
+    {
+        var t = await Token();
+        await Send("PUT", "users/US-1", new
+        {
+            isActive = false
+        }, 409, t);
+        var id = (await Send("POST", "users", new
+        {
+            email = "new@toir-prof.ru",
+            password = "classroom2027",
+            fullName = "Новый инженер",
+            role = "engineer"
+        }, 201, t))["data"]!["id"]!.ToString();
+        await Send("PUT", "users/" + id, new
+        {
+            isActive = false
+        }, token: t);
+        await Send("POST", "auth/login", new
+        {
+            email = "new@toir-prof.ru",
+            password = "classroom2027"
+        }, 403);
+        await Send("PUT", "users/" + id, new
+        {
+            role = "master"
+        }, 400, t);
+        await Send("PUT", "users/" + id, new { phone = "invalid-phone" }, 400, t);
+    }
+    [Fact]
+    public async Task SortingAndBadDates()
+    {
+        var t = await Token();
+        var a = await Create(t, priority: "critical");
+        await Create(t, "EQ-002", priority: "low");
+        var rows = (await Send("GET", "work-orders?sort=priority_desc&status=created,assigned&pageSize=200", token: t))["data"]!["items"]!;
+        Assert.Equal(a["id"]!.ToString(), rows[0]!["id"]!.ToString());
+        Assert.Equal(2, (await Send("GET", "equipment?status=repair,idle&workshopIds=WS-1,WS-2", token: t))["data"]!["total"]!.GetValue<int>());
+        await Send("GET", "analytics/materials?from=2027-02-30", status: 400, token: t);
+        await Send("GET", "work-orders?pageSize=201", status: 400, token: t);
+    }
+    [Fact]
+    public async Task UnknownMaterialRollsBack()
+    {
+        var t = await Token();
+        var id = await Running(t);
+        await Send("POST", $"work-orders/{id}/complete", new
+        {
+            report = "Готово",
+            materials = new[] { new { materialId = "UNKNOWN", quantity = 1 } }
+        }, 400, t);
+        Assert.Equal("in_progress", (await Send("GET", $"work-orders/{id}", token: t))["data"]!["workOrder"]!["status"]!.ToString());
+    }
+    [Fact]
+    public async Task CancellationTriggerAndAuditRedaction()
+    {
+        var t = await Token();
+        var id = await Running(t);
+        await using var db = await Db();
+        await Assert.ThrowsAsync<PostgresException>(() => db.Value.Query("UPDATE work_orders SET status='cancelled' WHERE id=$1", id));
+        var row = await db.Value.One("SELECT new_data FROM audit_log WHERE entity='users' LIMIT 1");
+        Assert.DoesNotContain("password_hash", row!.Str("new_data"));
+    }
+    [Fact]
+    public async Task ExportScopeAndProcedure()
+    {
+        var t = await Token("ivanov");
+        await Send("POST", "export/report", new
+        {
+            type = "workshop",
+            format = "csv",
+            workshopId = "WS-2"
+        }, 403, t);
+        await Send("POST", "export/report", new
+        {
+            type = "workshop",
+            format = "csv",
+            workshopId = "WS-1"
+        }, 201, t);
+    }
+    [Fact]
+    public async Task IntegrationStubAndSpec()
+    {
+        await Send("POST", "integrations/1c/sync", token: await Token("belov"));
+        using var response = await client.GetAsync("/openapi.json");
+        var spec = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+        Assert.NotNull(spec["paths"]!["/api/v1/maintenance-schedule/{item_id}/create-request"]);
+    }
+    [Fact]
+    public async Task CompatiblePythonArgon2Format()
+    {
+        var hash = await Security.HashPassword("toir2027");
+        Assert.StartsWith("$argon2id$v=19$m=65536,t=3,p=4$", hash);
+        Assert.True(await Security.VerifyPassword("toir2027", hash));
+        Assert.False(await Security.VerifyPassword("wrong", hash));
+    }
+    [Fact]
+    public async Task RateLimitCorsAndPreflight()
+    {
+        var token = await Token();
+        Environment.SetEnvironmentVariable("RATE_LIMIT", "1");
+        try
+        {
+            using var otherFactory = new WebApplicationFactory<Program>();
+            using var other = otherFactory.CreateClient();
+            async Task<HttpResponseMessage> Get()
+            {
+                var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/equipment");
+                request.Headers.Authorization = new("Bearer", token);
+                request.Headers.Add("Origin", "http://localhost:5173");
+                return await other.SendAsync(request);
+            }
+            using var first = await Get();
+            using var second = await Get();
+            Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+            Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+            Assert.NotNull(second.Headers.RetryAfter);
+            Assert.Equal("http://localhost:5173", second.Headers.GetValues("Access-Control-Allow-Origin").Single());
+            using var preflight = new HttpRequestMessage(HttpMethod.Options, "/api/v1/work-orders");
+            preflight.Headers.Add("Origin", "http://localhost:5173");
+            preflight.Headers.Add("Access-Control-Request-Method", "POST");
+            preflight.Headers.Add("Access-Control-Request-Headers", "authorization,content-type,idempotency-key");
+            using var result = await other.SendAsync(preflight);
+            Assert.Equal(HttpStatusCode.NoContent, result.StatusCode);
+        }
+        finally { Environment.SetEnvironmentVariable("RATE_LIMIT", "10000"); }
+    }
+    [Fact]
+    public async Task AllContractOperationsRegistered()
+    {
+        using var response = await client.GetAsync("/openapi.json");
+        var spec = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+        var source = server.Factory.Services.GetRequiredService<Microsoft.AspNetCore.Routing.EndpointDataSource>();
+        var registered = source.Endpoints.Select(e => e.Metadata.GetMetadata<ApiRoute>()).Where(e => e is not null).Select(e => (e!.Method, e.Path)).ToHashSet();
+        static string Normalize(string s) => System.Text.RegularExpressions.Regex.Replace(s, @"\{[^}]+\}", "{}");
+        foreach (var (path, item) in spec["paths"]!.AsObject())
+            if (path.StartsWith("/api/v1"))
+            foreach (var (method, _) in item!.AsObject())
+                if (new[] { "get", "post", "put", "delete", "patch" }.Contains(method))
+                    Assert.Contains(registered, x => x.Method == method.ToUpperInvariant() && Normalize(x.Path) == Normalize(path[7..]));
+        Assert.Equal(62, registered.Count);
+    }
+}
+
+public sealed class DbLease(NpgsqlConnection connection) : IAsyncDisposable
+{
+    public Db Value { get; } = new(connection);
+    public static async Task<DbLease> Open(NpgsqlDataSource source) => new(await source.OpenConnectionAsync());
+    public ValueTask DisposeAsync() => connection.DisposeAsync();
+}

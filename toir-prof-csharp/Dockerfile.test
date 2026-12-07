@@ -1,0 +1,6 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0
+RUN apt-get update && apt-get install -y --no-install-recommends libfontconfig1 libfreetype6 && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY . .
+RUN dotnet restore ToirProf.slnx --locked-mode
+CMD ["dotnet", "test", "ToirProf.slnx", "--no-restore", "-v", "minimal"]

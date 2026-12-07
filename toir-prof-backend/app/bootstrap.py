@@ -71,6 +71,27 @@ def seed():
     print('Demo password: toir2027 (change before external deployment)')
 
 
+def test_account():
+    email=os.environ.get('TEST_ACCOUNT_EMAIL','test@toir-prof.ru').strip().lower()
+    password=os.environ.get('TEST_ACCOUNT_PASSWORD','Test12345678!')
+    if '@' not in email or len(password)<12: raise RuntimeError('Set TEST_ACCOUNT_EMAIL and TEST_ACCOUNT_PASSWORD (minimum 12 characters)')
+    with connect() as db:
+        for code,name in [('admin','Администратор'),('manager','Руководитель'),('engineer','Инженер'),('master','Мастер'),('brigade_member','Участник бригады')]:
+            db.execute('INSERT INTO roles(code,name) VALUES(%s,%s) ON CONFLICT(code) DO NOTHING',(code,name))
+        existing=one(db,'SELECT id FROM users WHERE email=%s',(email,))
+        if existing:
+            db.execute("UPDATE users SET full_name=%s,position=%s,password_hash=%s,role='admin',active=true WHERE id=%s",
+                       ('Тестовый администратор','Тестовая учетная запись',hasher.hash(password),existing['id']))
+            db.execute('UPDATE auth_sessions SET revoked_at=now() WHERE user_id=%s AND revoked_at IS NULL',(existing['id'],))
+        else:
+            insert(db,'users',{'email':email,'full_name':'Тестовый администратор','position':'Тестовая учетная запись',
+                               'password_hash':hasher.hash(password),'role':'admin'})
+    login=ROOT.parent/'runtime'/'test-login.txt'
+    login.parent.mkdir(exist_ok=True)
+    login.write_text(f'Email={email}\nPassword={password}\n',encoding='utf-8')
+    print(f'Test account ready: {email} (password from runtime/test-login.txt)')
+
+
 def artifacts():
     from .main import app
     spec=app.openapi(); out=ROOT/'docs'; out.mkdir(exist_ok=True)
@@ -109,4 +130,5 @@ if __name__=='__main__':
     elif command=='seed': seed()
     elif command=='artifacts': artifacts()
     elif command=='admin': admin()
-    else: raise SystemExit('Use init, admin, seed or artifacts')
+    elif command=='test': test_account()
+    else: raise SystemExit('Use init, admin, test, seed or artifacts')

@@ -5,11 +5,16 @@ if(-not(Test-Path -LiteralPath $SettingsPath)) {
     if($LASTEXITCODE -ne 0){throw 'Не удалось подготовить окружение.'}
 }
 $settings=Read-Settings
-Write-Host 'Проверка конфигурации и портов...'
 if(Test-Path -LiteralPath $StatePath){
     $existing=Get-Content -LiteralPath $StatePath -Raw | ConvertFrom-Json
     if((Test-OwnedProcess $existing.api 'api') -or (Test-OwnedProcess $existing.web 'web')){throw 'Проект уже запущен. Используйте status.cmd или stop.cmd.'}
 }
+if(-not(Test-ProjectEnvironment $settings)){
+    Write-Host 'Окружение относится к другому компьютеру. Выполняется автоматическая настройка...'
+    & (Join-Path $PSScriptRoot 'setup.ps1')
+    $settings=Read-Settings
+}
+Write-Host 'Проверка конфигурации и портов...'
 Assert-FreePort $settings.apiPort; Assert-FreePort $settings.webPort
 Load-ServerEnvironment
 Write-Host 'Запуск PostgreSQL...'

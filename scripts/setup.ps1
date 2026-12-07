@@ -1,24 +1,48 @@
 ﻿param([int]$DatabasePort=55432,[int]$ApiPort=8000,[int]$WebPort=5173,[switch]$SkipDependencies)
 . (Join-Path $PSScriptRoot 'common.ps1')
 New-Item -ItemType Directory -Path $RuntimeDirectory -Force | Out-Null
-$settings=$null
-if (Test-Path -LiteralPath $SettingsPath) { $settings=Read-Settings; $DatabasePort=$settings.databasePort; $ApiPort=$settings.apiPort; $WebPort=$settings.webPort }
-$pythonCommand=Get-Command python.exe -ErrorAction SilentlyContinue
-if (-not $pythonCommand) { throw 'Установите Python 3.13 или новее и включите python.exe в PATH.' }
-Invoke-Checked $pythonCommand.Source @('-c','import sys; assert sys.version_info >= (3,13), "Python 3.13+ required"')
-$bundledNode=Join-Path $RuntimeDirectory 'node\node.exe'
-$nodeCommand=if(Test-Path -LiteralPath $bundledNode){@{Source=$bundledNode}}else{Get-Command node.exe -ErrorAction SilentlyContinue}
-if (-not $nodeCommand) { throw 'Установите Node.js LTS либо поместите node.exe в runtime\node.' }
-$pgCandidates=@((Join-Path $RuntimeDirectory 'postgres\pgsql\bin'),(Join-Path $RuntimeDirectory 'postgres\bin'))
-$installed=Join-Path $env:ProgramFiles 'PostgreSQL'
-if(Test-Path -LiteralPath $installed){ $pgCandidates+=@(Get-ChildItem -LiteralPath $installed -Directory | Sort-Object Name -Descending | ForEach-Object { Join-Path $_.FullName 'bin' }) }
-$pgBin=$pgCandidates | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'pg_ctl.exe') } | Select-Object -First 1
-if(-not $pgBin){ throw 'Установите PostgreSQL 17+ либо распакуйте portable PostgreSQL в runtime\postgres\pgsql.' }
-$venvPython=Join-Path $BackendDirectory '.venv\Scripts\python.exe'
-if(-not(Test-Path -LiteralPath $venvPython)){ Invoke-Checked $pythonCommand.Source @('-m','venv',(Join-Path $BackendDirectory '.venv')) }
-if(-not $SkipDependencies){ Invoke-Checked $venvPython @('-m','pip','install','-r',(Join-Path $BackendDirectory 'requirements.txt')) }
-$vite=Join-Path $WebDirectory 'node_modules\vite\bin\vite.js'
-if(-not(Test-Path -LiteralPath (Join-Path $WebDirectory 'dist\index.html')) -and -not(Test-Path -LiteralPath $vite)){
+if (Test-Path -LiteralPath $SettingsPath) {
+    try {
+        $existing = Read-Settings
+        $DatabasePort = $existing.databasePort
+        $ApiPort = $existing.apiPort
+        $WebPort = $existing.webPort
+    } catch {}
+}
+$python = Find-PythonExecutable
+if (-not $python) { throw 'Установите Python 3.13 или новее и включите python.exe в PATH.' }
+Invoke-Checked $python @('-c','import sys; assert sys.version_info >= (3,13), "Python 3.13+ required"')
+$node = Find-NodeExecutable
+if (-not $node) { throw 'Установите Node.js LTS либо поместите node.exe в runtime\node.' }
+$pgBin = Find-PostgresBin
+if (-not $pgBin) { throw 'Установите PostgreSQL 17+ либо распакуйте portable PostgreSQL в runtime\postgres\pgsql.' }
+
+$venvDirectory = Join-Path $BackendDirectory '.venv'
+$venvPython = Join-Path $venvDirectory 'Scripts\python.exe'
+if (-not (Test-VenvPython $venvPython)) {
+    if (Test-Path -LiteralPath $venvDirectory) {
+        # A venv copied from another user/computer has an absolute pyvenv.cfg.
+        # Rewriting it keeps already installed packages and avoids a reinstall.
+        if (Repair-VenvConfig $venvDirectory $python) {
+            Write-Host 'Виртуальное окружение Python привязано к текущему компьютеру.'
+        } else {
+            Remove-Item -LiteralPath $venvDirectory -Recurse -Force
+        }
+    }
+}
+if (-not (Test-VenvPython $venvPython)) {
+    Invoke-Checked $python @('-m','venv',$venvDirectory)
+}
+$dependenciesReady = $false
+try {
+    & $venvPython -c "import fastapi, uvicorn, psycopg" 2>$null | Out-Null
+    $dependenciesReady = ($LASTEXITCODE -eq 0)
+} catch {}
+if (-not $SkipDependencies -or -not $dependenciesReady) {
+    Invoke-Checked $venvPython @('-m','pip','install','-r',(Join-Path $BackendDirectory 'requirements.txt'))
+}
+$vite = Join-Path $WebDirectory 'node_modules\vite\bin\vite.js'
+if (-not(Test-Path -LiteralPath (Join-Path $WebDirectory 'dist\index.html')) -and -not(Test-Path -LiteralPath $vite)){
     if($SkipDependencies){ throw 'Отсутствуют зависимости web; повторите setup без -SkipDependencies.' }
     $packageManager=Get-Command npm.cmd -ErrorAction SilentlyContinue
     $managerArguments=@('ci','--prefix',$WebDirectory)
@@ -35,12 +59,22 @@ Load-ServerEnvironment
 $superPasswordFile=Join-Path $RuntimeDirectory 'pg-super.password'
 if(-not(Test-Path -LiteralPath $superPasswordFile)){ New-Secret | Set-Content -LiteralPath $superPasswordFile -Encoding ascii }
 $pgData=Join-Path $RuntimeDirectory 'postgres\pgdata'
+if (Test-Path -LiteralPath (Join-Path $pgData 'PG_VERSION')) {
+    $dataVersion=(Get-Content -LiteralPath (Join-Path $pgData 'PG_VERSION') -Raw).Trim()
+    $serverVersion=(& (Join-Path $pgBin 'postgres.exe') --version | Out-String)
+    $dataMajor=($dataVersion.Split('.')[0])
+    $binMajor=$null
+    if ($serverVersion -match '(\d+)\.') { $binMajor=$Matches[1] }
+    if ($binMajor -and $binMajor -ne $dataMajor) {
+        throw "База данных создана PostgreSQL $dataMajor, а найден сервер PostgreSQL $binMajor. Скопируйте runtime\postgres\pgsql с исходного компьютера или используйте совместимую версию."
+    }
+}
 if(-not(Test-Path -LiteralPath (Join-Path $pgData 'PG_VERSION'))){
     Assert-FreePort $DatabasePort
     New-Item -ItemType Directory -Path (Split-Path $pgData -Parent) -Force | Out-Null
     Invoke-Checked (Join-Path $pgBin 'initdb.exe') @('-D',$pgData,'-U','toir_setup','-A','scram-sha-256',"--pwfile=$superPasswordFile",'--encoding=UTF8','--locale=C')
 }
-$settings=@{ pgBin=$pgBin; python=$venvPython; node=$nodeCommand.Source; databasePort=$DatabasePort; apiPort=$ApiPort; webPort=$WebPort }
+$settings=@{ pgBin=(Get-StoredPath $pgBin); python=(Get-StoredPath $venvPython); node=(Get-StoredPath $node); databasePort=$DatabasePort; apiPort=$ApiPort; webPort=$WebPort }
 $settings | ConvertTo-Json | Set-Content -LiteralPath $SettingsPath -Encoding utf8
 Start-Database $settings
 $previousPgPassword=$env:PGPASSWORD
@@ -64,7 +98,7 @@ $login=@{}
 foreach($line in Get-Content -LiteralPath $loginPath){ if($line -match '^([^=]+)=(.*)$'){ $login[$Matches[1]]=$Matches[2] } }
 $env:BOOTSTRAP_ADMIN_EMAIL=$login.Email; $env:BOOTSTRAP_ADMIN_PASSWORD=$login.Password
 Push-Location -LiteralPath $BackendDirectory
-try { Invoke-Checked $venvPython @('-m','app.bootstrap','init'); Invoke-Checked $venvPython @('-m','app.bootstrap','admin') } finally { Pop-Location; Remove-Item Env:BOOTSTRAP_ADMIN_PASSWORD -ErrorAction SilentlyContinue; Remove-Item Env:BOOTSTRAP_ADMIN_EMAIL -ErrorAction SilentlyContinue }
+try { Invoke-Checked $venvPython @('-m','app.bootstrap','init'); Invoke-Checked $venvPython @('-m','app.bootstrap','admin'); Invoke-Checked $venvPython @('-m','app.bootstrap','test') } finally { Pop-Location; Remove-Item Env:BOOTSTRAP_ADMIN_PASSWORD -ErrorAction SilentlyContinue; Remove-Item Env:BOOTSTRAP_ADMIN_EMAIL -ErrorAction SilentlyContinue }
 Write-Host "Установка готова. Первичный вход: $loginPath"
+Write-Host "Тестовая учетная запись: $(Join-Path $RuntimeDirectory 'test-login.txt')"
 Write-Host 'Рабочая база создана без демонстрационных записей. Запустите start.cmd.'
-

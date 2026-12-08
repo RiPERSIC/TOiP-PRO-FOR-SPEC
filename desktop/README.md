@@ -1,54 +1,94 @@
-# ТОиР-Проф — десктопный клиент (Avalonia)
+# ТОиР-Проф — десктоп мастера (Avalonia)
 
-Кроссплатформенный клиент системы технического обслуживания и ремонта оборудования.
-Написан на C# / .NET 10 с Avalonia 11.3.7 и CommunityToolkit.Mvvm. Работает с C# API
-из каталога `../toir-prof-csharp` (контракт `/api/v1`, формат ответов
+Нативное настольное приложение для мастера цеха: оперативное управление
+оборудованием, заявками, бригадами и материалами. Написано на C# / .NET 10 с
+Avalonia 11.3.7 и CommunityToolkit.Mvvm; работает с C# API из каталога
+[`../backend`](../backend/) (контракт `/api/v1`, конверт
 `{ success, data, message }`).
 
 ## Возможности
 
-- Вход по email и паролю, выбор адреса API, сохранение адреса и последнего email.
-- Дашборд: KPI, состояние оборудования, динамика заявок, простои, нарушения.
+- Вход по email и паролю, выбор адреса API, сохранение адреса и последнего
+  email, «Запомнить меня» с восстановлением сессии при следующем запуске
+  (токены шифруются DPAPI на Windows; пароль не сохраняется) и модальная
+  подсказка «Восстановить пароль».
+- Верхняя панель: «хлебные крошки», счётчик уведомлений, меню профиля
+  («Мой профиль», «Настройки», «Выход»), кнопка обновления и toast-уведомления
+  с автоскрытием. При сетевой ошибке показываются «Повторить» и «Отменить»,
+  а восстановление связи проверяется автоматически.
+- Бездействие 15 секунд блокирует интерфейс; разблокировка — повторным вводом
+  пароля, отмена — выход из системы.
+- Дашборд: KPI (включая заявки за сегодня), таблица активных заявок с бригадой
+  и датой начала, предстоящие ТО на 7 дней с подсветкой просроченных,
+  динамика заявок, простои и нарушения; автообновление каждые 60 секунд.
 - Заявки: фильтры, постраничный список, карточка, назначение бригады, старт,
-  ожидание материалов, завершение с материалами, приёмка, отмена.
-- Оборудование: список, карточка, история статусов, заявки, график, документы.
-- График ТО, материалы, бригады, пользователи, цеха, отчёты и экспорт,
-  уведомления, журнал аудита, настройки.
+  ожидание материалов, завершение с материалами, приёмка, отмена. При обрыве
+  связи создание заявки сохраняется в локальную очередь с ручной отправкой.
+- Оборудование: поиск, фильтры по статусу и модели, сортировка по любому
+  столбцу, страницы 25/50/100, статус с цветовым индикатором, действия
+  «Изменить/Удалить/История ТО», обработка конфликта 409. Карточка содержит
+  вкладки «Основная информация / История заявок / История ТО», создание
+  заявки с предзаполненным оборудованием, документы и экспорт.
+- График ТО: календарь месяца/недели с отметками и переходом по дате,
+  «Сегодня», фильтры по статусу, виду ТО и периоду, сортировка и пагинация,
+  подсветка просроченных (красный) и ближайших трёх дней (жёлтый),
+  создание заявки из записи и автообновление каждые 60 секунд.
+- Отчёты: предпросмотр в таблице с сортировкой и группировкой, диаграмма и
+  сводка, сохранённые шаблоны параметров, экспорт PDF/XLSX/CSV. Если сервер
+  не поддерживает предпросмотр, показывается понятное объяснение и остаётся
+  экспорт.
+- Материалы, бригады, пользователи, цеха, уведомления, журнал аудита,
+  настройки. Черновики модальных форм сохраняются локально и предлагаются к
+  восстановлению при следующем открытии.
 - Все экраны на русском языке; представления содержат только привязки и
   визуальные состояния, бизнес-логика находится во ViewModel.
+- Ошибки приложения перехватываются глобально и пишутся в локальный журнал.
 
 ## Требования
 
 - .NET SDK 10.0.100 или новее (`global.json` разрешает `latestFeature`).
 - Windows 10/11, Linux с X11/Wayland или macOS.
-- Запущенный API ТОиР-Проф. По умолчанию клиент использует
-  `http://127.0.0.1:8000/api/v1`; адрес можно изменить на экране входа или
-  переменной `TOIR_API_URL` (например, `http://127.0.0.1:5188/api/v1`).
+- Запущенный C# API. В основном стенде он доступен на
+  `http://127.0.0.1:5188/api/v1`; адрес можно изменить на экране входа или
+  переменной `TOIR_API_URL`.
 
-## Сборка
+## Сборка и запуск
+
+Из корня репозитория проще всего использовать общие скрипты:
 
 ```powershell
-cd desktop-csharp
-dotnet build .\Toir.Prof.Desktop.sln -c Release
+.\setup.cmd              # один раз
+.\build.cmd              # desktop + web + APK в dist\
+.\start.cmd -Desktop     # API + web + десктоп из dist\desktop
 ```
 
-## Запуск
+Десктоп можно собрать и запустить отдельно:
 
 ```powershell
+cd desktop
+dotnet build .\Toir.Prof.Desktop.sln -c Release
+
 $env:TOIR_API_URL = 'http://127.0.0.1:5188/api/v1'
 dotnet run --project .\src\Toir.Prof.Desktop\Toir.Prof.Desktop.csproj -c Release
 ```
 
-Из корня проекта десктоп можно поднять вместе с C# API:
-
-```powershell
-.\start.cmd -WithCSharp -Desktop
-```
+`start.cmd -Desktop` сам выставляет `TOIR_API_URL` на C# API и запускает
+опубликованный `dist\desktop\win-x64\Toir.Prof.Desktop.exe`, если он собран;
+иначе — `dotnet run` из `desktop/`.
 
 Демонстрационная учётная запись: `admin@toir-prof.ru` / `toir2027`.
 
 Настройки клиента хранятся в `%APPDATA%\ToirProf\settings.json` (Windows) или
 `~/.config/ToirProf/settings.json` (Linux/macOS). Пароль не сохраняется.
+
+Локальные данные приложения (Windows, `%LOCALAPPDATA%\ToirProf`):
+
+- `session.bin` — сохранённая сессия «Запомнить меня» (DPAPI, без пароля);
+- `drafts\*.json` — черновики модальных форм;
+- `pending-orders.json` — очередь заявок, созданных без связи с сервером;
+- `logs\desktop.log` — журнал ошибок и предупреждений.
+
+Очистка этих файлов возвращает приложение к состоянию первого запуска.
 
 ## Тесты
 
@@ -56,11 +96,28 @@ dotnet run --project .\src\Toir.Prof.Desktop\Toir.Prof.Desktop.csproj -c Release
 dotnet test .\Toir.Prof.Desktop.sln -c Release
 ```
 
+Или все тесты проекта из корня:
+
+```powershell
+.\test.cmd
+```
+
 Тестовый проект `tests/Toir.Prof.Desktop.Tests` использует xUnit и
-Avalonia.Headless.XUnit: проверяются ApiClient (включая refresh и повтор запроса
-с тем же `Idempotency-Key`), SessionService, LoginViewModel, WorkOrdersViewModel,
-WorkOrderDetailViewModel, ReportsViewModel и headless-рендеринг всех экранов и
-маршрутов навигации. Живой сервер для тестов не нужен.
+Avalonia.Headless.XUnit. Покрыты:
+
+- ApiClient (включая refresh, повтор запроса с тем же `Idempotency-Key` и
+  обработку ошибок), SessionService, LoginViewModel, AppSettings;
+- чистые функции `DomainRules` (простой с объединением интервалов, валидация
+  заявки, стоимость материалов) и `IdleLockTracker`;
+- локальные хранилища: сессия DPAPI, черновики форм, очередь операций;
+- ViewModel дашборда (KPI, предстоящие ТО, автообновление), оборудования
+  (фильтр по модели, сортировка, удаление и 409), графика ТО (календарь,
+  фильтры, сортировка, автообновление), отчётов (предпросмотр, сортировка,
+  группировка, шаблоны), заявок и карточки заявки;
+- headless-рендеринг всех экранов и маршрутов навигации, сортировка DataGrid и
+  блокировка по бездействию.
+
+Живой сервер для тестов не нужен.
 
 ## Публикация
 
@@ -68,17 +125,22 @@ WorkOrderDetailViewModel, ReportsViewModel и headless-рендеринг все
 
 ```powershell
 dotnet publish .\src\Toir.Prof.Desktop\Toir.Prof.Desktop.csproj `
-  -c Release -r win-x64 --self-contained false `
-  -p:PublishSingleFile=true -o .\publish\win-x64
+  -c Release -r win-x64 --self-contained true `
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+  -o .\publish\win-x64
 ```
 
 Для Linux/macOS замените RID (`linux-x64`, `osx-arm64` и т. д.).
-Требуется установленный .NET Runtime 10.
+Корневой `build.cmd` делает self-contained публикацию и кладёт результат в
+`dist\desktop\win-x64`.
 
 ## Структура
 
-```
-desktop-csharp/
+```text
+desktop/
+  Directory.Build.props
+  global.json
+  Toir.Prof.Desktop.sln
   src/Toir.Prof.Desktop/
     Models/        модели контракта API и элементы форм
     Services/      ApiClient, SessionService, настройки, диалоги, навигация
@@ -87,18 +149,14 @@ desktop-csharp/
     Styles/        цвета, типографика и стили контролов
     Assets/        встроенный шрифт Noto Sans
   tests/Toir.Prof.Desktop.Tests/
-    FakeApiClient.cs, TestData.cs, TestApp.cs
-    ApiClientTests.cs, SessionServiceTests.cs, LoginViewModelTests.cs
-    WorkOrdersViewModelTests.cs, WorkOrderDetailViewModelTests.cs
-    ReportsViewModelTests.cs, HeadlessSmokeTests.cs
 ```
 
 ## Запуск API для проверки
 
 ```powershell
-cd ..\toir-prof-csharp
-$env:DATABASE_URL = "Host=127.0.0.1;Port=55432;Database=toir_test_csharp;Username=toir;Password=toir-local"
-$env:JWT_SECRET = "local-development-secret-at-least-32-characters"
+cd ..\backend
+$env:DATABASE_URL = "Host=127.0.0.1;Port=55432;Database=toir_test_csharp;Username=toir_app;Password=<пароль из runtime\.env>"
+$env:JWT_SECRET = "<случайная строка не короче 32 символов>"
 dotnet run --project .\src\Toir.Api -- --migrate
 dotnet run --project .\src\Toir.Api -- --seed
 dotnet run --project .\src\Toir.Api
@@ -111,6 +169,10 @@ dotnet run --project .\src\Toir.Api
 
 ## Примечания
 
+- Клиент устойчив к неполному контракту API: при отсутствии серверной
+  сортировки `sortBy/sortDir` список сортируется локально, фильтр по модели
+  оборудования применяется на клиенте, а при отсутствии
+  `POST /reports/preview` показывается пояснение и остаётся экспорт файла.
 - При сборке возможно предупреждение NU1903 о транзитивной зависимости
   `Tmds.DBus.Protocol` (используется Avalonia на Linux). На работу приложения
   оно не влияет.

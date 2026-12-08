@@ -9,11 +9,15 @@
 
     <Border Classes="card flat" Padding="14">
       <WrapPanel>
-        <StackPanel Spacing="4" Margin="0,0,12,0" Width="260">
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="240">
           <TextBlock Classes="caption" Text="Поиск" />
-          <TextBox Text="{Binding Search}" Watermark="Наименование, модель, инвентарный номер" />
+          <TextBox Text="{Binding Search}" Watermark="Номер или наименование" />
         </StackPanel>
-        <StackPanel Spacing="4" Margin="0,0,12,0" Width="180">
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="170">
+          <TextBlock Classes="caption" Text="Модель" />
+          <TextBox Text="{Binding ModelFilter}" Watermark="16К20" />
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="170">
           <TextBlock Classes="caption" Text="Статус" />
           <ComboBox ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding SelectedStatus}"
                     HorizontalAlignment="Stretch">
@@ -24,13 +28,14 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
         </StackPanel>
-        <StackPanel Spacing="4" Margin="0,0,12,0" Width="120">
+        <StackPanel Spacing="4" Margin="0,0,12,0" Width="110">
           <TextBlock Classes="caption" Text="На странице" />
           <ComboBox ItemsSource="{Binding PageSizes}" SelectedItem="{Binding PageSize}"
                     HorizontalAlignment="Stretch" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" Margin="0,0,0,12">
           <Button Classes="primary" Content="Найти" Command="{Binding SearchCommand}" />
+          <Button Content="Сбросить фильтры" Command="{Binding ResetFiltersCommand}" />
           <Button Classes="ghost" Content="Добавить оборудование" Command="{Binding CreateEquipmentCommand}"
                   IsVisible="{Binding CanManage}" />
         </StackPanel>
@@ -38,15 +43,49 @@
     </Border>
 
     <DataGrid Grid.Row="1" ItemsSource="{Binding Items}" AutoGenerateColumns="False" IsReadOnly="True"
-              DoubleTapped="OnRowDoubleTapped" x:CompileBindings="False">
+              DoubleTapped="OnRowDoubleTapped" Sorting="OnSorting" x:CompileBindings="False">
       <DataGrid.Columns>
-        <DataGridTextColumn Header="Инв. №" Binding="{Binding InventoryNumber}" Width="130" />
-        <DataGridTextColumn Header="Наименование" Binding="{Binding Name}" Width="*" />
-        <DataGridTextColumn Header="Модель" Binding="{Binding Model}" Width="180" />
-        <DataGridTextColumn Header="Статус" Binding="{Binding StatusLabel}" Width="130" />
-        <DataGridTextColumn Header="Цех" Binding="{Binding WorkshopId}" Width="100" />
-        <DataGridTextColumn Header="Ввод в эксплуатацию" Binding="{Binding CommissioningDate, StringFormat='{}{0:dd.MM.yyyy}'}" Width="150" />
-        <DataGridTextColumn Header="Расположение" Binding="{Binding Location}" Width="180" />
+        <DataGridTextColumn Header="Инв. №" Binding="{Binding InventoryNumber}" Width="130"
+                            SortMemberPath="inventoryNumber" />
+        <DataGridTextColumn Header="Наименование" Binding="{Binding Name}" Width="*"
+                            SortMemberPath="name" />
+        <DataGridTextColumn Header="Модель" Binding="{Binding Model}" Width="150"
+                            SortMemberPath="model" />
+        <DataGridTemplateColumn Header="Статус" Width="150" SortMemberPath="status">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate x:DataType="models:Equipment">
+              <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                <Border Width="9" Height="9" CornerRadius="5" Background="{Binding StatusBrush}"
+                        VerticalAlignment="Center" />
+                <TextBlock Text="{Binding StatusLabel}" VerticalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTextColumn Header="Цех" Binding="{Binding WorkshopId}" Width="90"
+                            SortMemberPath="workshopId" />
+        <DataGridTextColumn Header="Ввод в эксплуатацию"
+                            Binding="{Binding CommissioningDate, StringFormat='{}{0:dd.MM.yyyy}'}" Width="150"
+                            SortMemberPath="commissioningDate" />
+        <DataGridTextColumn Header="Расположение" Binding="{Binding Location}" Width="150"
+                            SortMemberPath="location" />
+        <DataGridTemplateColumn Header="Действия" Width="250">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate x:DataType="models:Equipment">
+              <StackPanel Orientation="Horizontal" Spacing="3">
+                <Button Classes="ghost small" Content="Изменить" IsVisible="{Binding $parent[UserControl].DataContext.CanManage}"
+                        Command="{Binding $parent[UserControl].DataContext.EditEquipmentCommand}"
+                        CommandParameter="{Binding}" />
+                <Button Classes="ghost small" Content="Удалить" IsVisible="{Binding $parent[UserControl].DataContext.CanManage}"
+                        Command="{Binding $parent[UserControl].DataContext.DeleteEquipmentCommand}"
+                        CommandParameter="{Binding}" />
+                <Button Classes="ghost small" Content="История ТО"
+                        Command="{Binding $parent[UserControl].DataContext.OpenHistoryCommand}"
+                        CommandParameter="{Binding}" />
+              </StackPanel>
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
       </DataGrid.Columns>
     </DataGrid>
 
@@ -57,6 +96,8 @@
         <Button Classes="small" Content="Вперёд →" Command="{Binding NextPageCommand}"
                 IsEnabled="{Binding HasNext}" />
         <TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" Classes="muted" Margin="6,0" />
+        <TextBlock Text="{Binding SortLabel, StringFormat='Сортировка: {0}'}" VerticalAlignment="Center"
+                   Classes="caption" Margin="10,0,0,0" />
       </StackPanel>
       <TextBlock Grid.Column="2" Text="{Binding TotalLabel}" VerticalAlignment="Center" Classes="muted" />
     </Grid>

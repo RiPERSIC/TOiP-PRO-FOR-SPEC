@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { http } from '../../api/client';
+import { CONNECTION_STATUS_LABELS } from '../../api/serverEvents';
 import { useApiQuery } from '../../hooks/useApiQuery';
 import { useDebounce } from '../../hooks/useDebounce';
 import { ROUTES } from '../../routes';
 import { useAuth } from '../../store/auth';
+import { useServerEvents } from '../../store/serverEvents';
 import { ROLE_LABELS } from '../../types';
 import type { AppNotification, GlobalSearchResults } from '../../types';
 import { formatRelative } from '../../utils/format';
@@ -33,6 +35,7 @@ export function Topbar({ onMenuClick }: TopbarProps) {
   const navigate = useNavigate();
   const toast = useToast();
   const { user, logout, hasRole } = useAuth();
+  const { status: connectionStatus, reconnect } = useServerEvents();
   const isAdmin = hasRole(['admin']);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -155,6 +158,16 @@ export function Topbar({ onMenuClick }: TopbarProps) {
     ? searchResults.workOrders.length + searchResults.equipment.length + searchResults.users.length
     : 0;
 
+  const connectionMeta = {
+    label: CONNECTION_STATUS_LABELS[connectionStatus],
+    hint:
+      connectionStatus === 'online'
+        ? 'Соединение с сервером активно: изменения приходят автоматически.'
+        : connectionStatus === 'offline'
+          ? 'Нет сети или сервер недоступен. Проверьте подключение — данные обновятся автоматически.'
+          : 'Соединение с сервером потеряно. Идёт переподключение с нарастающей задержкой.',
+  };
+
   return (
     <header className="layout-topbar">
       <button type="button" className="layout-topbar__menu" onClick={onMenuClick} aria-label="Открыть меню">
@@ -264,6 +277,21 @@ export function Topbar({ onMenuClick }: TopbarProps) {
       </div>
 
       <div className="layout-topbar__actions">
+        <button
+          type="button"
+          className={'layout-conn layout-conn--' + connectionStatus}
+          title={connectionMeta.hint}
+          aria-label={connectionMeta.label + '. ' + connectionMeta.hint}
+          onClick={() => {
+            if (connectionStatus !== 'online') reconnect();
+          }}
+        >
+          <span className="layout-conn__dot" aria-hidden="true" />
+          <span className="layout-conn__label" aria-live="polite">
+            {connectionMeta.label}
+          </span>
+        </button>
+
         <div className="layout-topbar__popover" ref={notificationsRef}>
           <button
             type="button"

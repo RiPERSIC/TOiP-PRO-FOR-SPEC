@@ -46,6 +46,12 @@ public sealed record WorkOrder(
     public bool IsActive => Status is "created" or "assigned" or "in_progress" or "awaiting_parts";
 
     [JsonIgnore]
+    public string BrigadeLabel => string.IsNullOrWhiteSpace(BrigadeCode) ? "—" : BrigadeCode;
+
+    [JsonIgnore]
+    public string StartLabel => (ActualStart ?? PlannedStart).ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+
+    [JsonIgnore]
     public string PlannedRange => $"{PlannedStart.ToLocalTime():dd.MM.yyyy HH:mm} — {PlannedEnd.ToLocalTime():dd.MM.yyyy HH:mm}";
 
     [JsonIgnore]

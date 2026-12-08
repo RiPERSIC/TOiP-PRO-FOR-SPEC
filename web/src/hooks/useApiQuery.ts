@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ApiError } from '../api/client';
 import type { QueryParams } from '../api/client';
+import { describeApiError } from '../api/errors';
+import { getServerRevision, subscribeServerRevision } from '../api/serverEvents';
 import type { ApiResponse, Paginated } from '../types';
 import { fetchQuery, getCachedQuery } from './queryCache';
 
@@ -26,6 +28,11 @@ export function useApiQuery<T>(
   opts: { query?: QueryParams; refreshMs?: number } = {},
 ): QueryState<T> {
   const queryKeyValue = JSON.stringify(opts.query ?? {});
+  const serverRevision = useSyncExternalStore(
+    subscribeServerRevision,
+    getServerRevision,
+    getServerRevision,
+  );
   const [tick, setTick] = useState(0);
   const [state, setState] = useState<{
     data: T | null;
@@ -62,8 +69,6 @@ export function useApiQuery<T>(
     const cached = getCachedQuery<T>(path, opts.query);
     setState((current) => ({
       data: cached ? cached.data : current.data,
-      // Если данные уже есть, обновляем их незаметно для пользователя.
-      // Явное обновление (tick > 0) всё равно показывает индикатор загрузки.
       loading: !cached || tick > 0,
       error: null,
       errorCode: undefined,
@@ -96,8 +101,7 @@ export function useApiQuery<T>(
       })
       .catch((error: unknown) => {
         if (cancelled || !aliveRef.current) return;
-        const message =
-          error instanceof ApiError ? error.message : 'Неизвестная ошибка. Попробуйте позже.';
+        const message = describeApiError(error, 'Неизвестная ошибка. Попробуйте позже.');
         setState((current) =>
           current.data
             ? { ...current, loading: false, message }
@@ -107,7 +111,7 @@ export function useApiQuery<T>(
 
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, queryKeyValue, tick]);
+  }, [path, queryKeyValue, tick, serverRevision]);
 
   // Автообновление (polling)
   useEffect(() => {
@@ -136,6 +140,11 @@ export function useApiPagedQuery<T>(
   const pageSize = Math.max(1, Math.min(200, opts.pageSize ?? 200));
   const maxPages = Math.max(1, opts.maxPages ?? 5);
   const queryKeyValue = JSON.stringify(opts.query ?? {});
+  const serverRevision = useSyncExternalStore(
+    subscribeServerRevision,
+    getServerRevision,
+    getServerRevision,
+  );
   const [tick, setTick] = useState(0);
   const [state, setState] = useState<{
     data: Paginated<T> | null;
@@ -240,8 +249,7 @@ export function useApiPagedQuery<T>(
 
     load().catch((error: unknown) => {
       if (cancelled || !aliveRef.current) return;
-      const message =
-        error instanceof ApiError ? error.message : 'Неизвестная ошибка. Попробуйте позже.';
+      const message = describeApiError(error, 'Неизвестная ошибка. Попробуйте позже.');
       const errorCode = error instanceof ApiError ? error.code : undefined;
       setState((current) =>
         current.data
@@ -254,7 +262,7 @@ export function useApiPagedQuery<T>(
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, queryKeyValue, tick, pageSize, maxPages]);
+  }, [path, queryKeyValue, tick, serverRevision, pageSize, maxPages]);
 
   useEffect(() => {
     if (!opts.refreshMs || !path) return;

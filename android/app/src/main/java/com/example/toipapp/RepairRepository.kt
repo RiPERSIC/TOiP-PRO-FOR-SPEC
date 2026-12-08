@@ -7,27 +7,22 @@ import org.json.JSONObject
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.UUID
 
-enum class CrewRole { FOREMAN, MEMBER }
-data class CrewSession(val login: String, val role: CrewRole, val crewId: String, val userId: String = "", val apiRole: String = "brigade_member", val serverUrl: String = "")
-enum class OrderStatus { CREATED, ASSIGNED, IN_PROGRESS, AWAITING_PARTS, COMPLETED, CLOSED, CANCELED }
-enum class QueueState { LOCAL, WAITING, SYNCED, CONFLICT }
-enum class PhotoKind { BEFORE, AFTER }
-data class RepairOrder(val id: String, val number: String, val equipment: String, val description: String, val status: OrderStatus, val priority: String, val deadline: Long, val crewId: String, val startedAt: Long?, val completedAt: Long?, val report: String, val version: Int)
-data class RepairPhoto(val id: String, val orderId: String, val path: String, val kind: PhotoKind, val createdAt: Long)
-data class RepairOperation(val id: String, val orderId: String, val label: String, val state: QueueState, val createdAt: Long)
-data class EquipmentMaterial(val id: String, val title: String, val body: String, val url: String? = null)
 interface RepairRepository : Closeable {
     fun orders(session: CrewSession): List<RepairOrder>
     fun order(session: CrewSession, id: String): RepairOrder?
     fun start(session: CrewSession, id: String)
-    fun complete(session: CrewSession, id: String, report: String)
+    fun complete(session: CrewSession, id: String, report: String, materials: List<MaterialPick> = emptyList())
+    fun awaitParts(session: CrewSession, id: String, reason: String)
+    fun resume(session: CrewSession, id: String)
     fun addPhoto(session: CrewSession, id: String, path: String, kind: PhotoKind)
     fun photos(session: CrewSession, id: String): List<RepairPhoto>
     fun materials(session: CrewSession, id: String): List<EquipmentMaterial>
+    fun stock(session: CrewSession): List<StockMaterial>
     fun operations(session: CrewSession): List<RepairOperation>
     fun enqueueLocal(session: CrewSession)
     fun sync(session: CrewSession)
@@ -35,12 +30,20 @@ interface RepairRepository : Closeable {
 
 /** Each authenticated user/server has an independent atomic cache and durable outbox. */
 class ApiRepairRepository(private val context: Context) : RepairRepository {
-    companion object { private val lock = Any() }
+    companion object {
+        private val lock = Any()
+        private val mutableTypes = setOf(OperationType.START, OperationType.COMPLETE, OperationType.AWAIT_PARTS, OperationType.RESUME)
+    }
+
     private fun file(session: CrewSession): AtomicFile {
         val key = java.security.MessageDigest.getInstance("SHA-256").digest((session.serverUrl + "|" + session.userId).toByteArray()).joinToString("") { "%02x".format(it) }
         return AtomicFile(File(context.filesDir, "api-cache-$key.json"))
     }
-    private fun load(session: CrewSession): JSONObject = try { JSONObject(file(session).readFully().toString(Charsets.UTF_8)) } catch (_: java.io.FileNotFoundException) { JSONObject().put("orders", JSONArray()).put("photos", JSONArray()).put("operations", JSONArray()).put("documents", JSONObject()) }
+    private fun load(session: CrewSession): JSONObject = try {
+        JSONObject(file(session).readFully().toString(Charsets.UTF_8))
+    } catch (_: java.io.FileNotFoundException) {
+        JSONObject().put("orders", JSONArray()).put("photos", JSONArray()).put("operations", JSONArray()).put("documents", JSONObject()).put("stock", JSONArray())
+    }
     private fun save(session: CrewSession, state: JSONObject) {
         verify(session)
         val atomic = file(session); val stream = atomic.startWrite()
@@ -48,17 +51,23 @@ class ApiRepairRepository(private val context: Context) : RepairRepository {
         catch (error: Exception) { atomic.failWrite(stream); throw error }
     }
     private fun verify(session: CrewSession) { if(AppSession.current !== session || session.userId.isBlank()) throw kotlinx.coroutines.CancellationException("Сессия завершена. Войдите снова.") }
-    private fun permitted(session: CrewSession, row: JSONObject) = session.apiRole != "brigade_member" || row.optString("brigadeId") == session.crewId
+
+    /**
+     * The server is the authority for permissions. Locally only assignment to the active
+     * brigade is enforced; both the leader and ordinary members may change an assigned order.
+     */
+    private fun requireMember(session: CrewSession) { verify(session) }
+    private fun permitted(session: CrewSession, row: JSONObject) = CrewAccess.isAssigned(session, row.optString("brigadeId"))
     private fun find(state: JSONObject, id: String): JSONObject? = state.getJSONArray("orders").objects().firstOrNull { it.optString("id") == id }
     private fun requireRow(session: CrewSession, state: JSONObject, id: String): JSONObject {
         verify(session); val row = find(state, id) ?: throw IllegalStateException("Заявка отсутствует в сохранённых данных")
         check(permitted(session, row)) { "Заявка недоступна" }; return row
     }
-    private fun requireWrite(session: CrewSession) { verify(session); if(session.role != CrewRole.FOREMAN) throw SecurityException("Изменения доступны бригадиру") }
     private fun storeOrder(state: JSONObject, row: JSONObject) {
         val rows = state.getJSONArray("orders"); val index = (0 until rows.length()).firstOrNull { rows.getJSONObject(it).optString("id") == row.optString("id") }
         if (index == null) rows.put(row) else rows.put(index, row)
     }
+
     override fun orders(session: CrewSession): List<RepairOrder> = synchronized(lock) {
         verify(session); val state = load(session)
         try {
@@ -76,6 +85,7 @@ class ApiRepairRepository(private val context: Context) : RepairRepository {
         } catch (error: IOException) { if(state.getJSONArray("orders").length()==0) throw IOException("Нет соединения с API и сохранённых заявок",error) }
         state.getJSONArray("orders").objects().filter { permitted(session,it) }.map(::model)
     }
+
     override fun order(session: CrewSession, id: String): RepairOrder? = synchronized(lock) {
         verify(session); val state = load(session)
         try {
@@ -88,33 +98,68 @@ class ApiRepairRepository(private val context: Context) : RepairRepository {
         catch (error: IOException) { if(find(state,id)==null) throw error }
         find(state,id)?.takeIf { permitted(session,it) }?.let(::model)
     }
-    private fun queue(session: CrewSession, id: String, type: String, body: JSONObject = JSONObject(), alter: (JSONObject)->Unit = {}) = synchronized(lock) {
-        requireWrite(session); val state=load(session); val row=requireRow(session,state,id)
+
+    private fun queueEntry(row: JSONObject) = QueueEntry(
+        row.getString("id"), row.getString("orderId"),
+        OperationType.fromWire(row.optString("type")) ?: OperationType.PHOTO,
+        QueueState.valueOf(row.optString("state", "LOCAL")), row.optLong("createdAt"))
+    private fun queue(session: CrewSession, id: String, type: OperationType, body: JSONObject = JSONObject(), alter: (JSONObject)->Unit = {}) = synchronized(lock) {
+        requireMember(session); val state=load(session); val row=requireRow(session,state,id)
         val entries=state.getJSONArray("operations")
-        if (type in setOf("start","complete") && entries.objects().any { it.optString("orderId")==id && it.optString("type")==type && it.optString("state")!="CONFLICT" }) return@synchronized
+        if (QueueRules.isDuplicate(entries.objects().map(::queueEntry), id, type)) return@synchronized
         alter(row)
-        entries.put(JSONObject().put("id",UUID.randomUUID().toString()).put("orderId",id).put("type",type).put("body",body).put("state","LOCAL").put("createdAt",System.currentTimeMillis()))
+        entries.put(JSONObject().put("id",UUID.randomUUID().toString()).put("orderId",id).put("type",type.wire).put("body",body).put("state","LOCAL").put("createdAt",System.currentTimeMillis()))
         save(session,state)
     }
+
     override fun start(session: CrewSession,id: String) {
         val body=JSONObject().put("actualStart",isoNow())
-        queue(session,id,"start",body) { row ->
+        queue(session,id,OperationType.START,body) { row ->
             check(row.getString("status") in setOf("assigned","awaiting_parts")) { "Начало недоступно для этого статуса" }
-            row.put("status","in_progress").put("actualStart",body.getString("actualStart"))
+            if (!row.has("actualStart") || row.isNull("actualStart")) row.put("actualStart",body.getString("actualStart"))
+            row.put("status","in_progress")
         }
         trySync(session)
     }
-    override fun complete(session: CrewSession,id: String,report: String) {
+
+    override fun complete(session: CrewSession,id: String,report: String, materials: List<MaterialPick>) {
         require(report.trim().isNotEmpty() && report.length<=5000) { "Введите отчёт от 1 до 5000 символов" }
-        val body=JSONObject().put("report",report.trim()).put("materials",JSONArray()).put("actualEnd",isoNow())
-        queue(session,id,"complete",body) { row ->
+        val picks = MaterialRules.merge(materials)
+        // Validate against the cached warehouse when it is available; the server re-checks the real balance.
+        val cachedStock = synchronized(lock) { verify(session); parseStock(load(session).optJSONArray("stock") ?: JSONArray()) }
+        if (picks.isNotEmpty() && cachedStock.isNotEmpty()) MaterialRules.validate(picks, cachedStock)
+        val writtenOff = JSONArray()
+        picks.forEach { pick ->
+            writtenOff.put(JSONObject().put("materialId", pick.materialId).put("quantity", pick.quantity.toDouble()))
+        }
+        val body=JSONObject().put("report",report.trim()).put("materials",writtenOff).put("actualEnd",isoNow())
+        queue(session,id,OperationType.COMPLETE,body) { row ->
             check(row.getString("status")=="in_progress") { "Сначала начните работу" }
             row.put("status","completed").put("completionReport",report.trim()).put("actualEnd",body.getString("actualEnd"))
         }
         trySync(session)
     }
+
+    override fun awaitParts(session: CrewSession,id: String,reason: String) {
+        require(reason.trim().isNotEmpty() && reason.length<=1000) { "Укажите причину от 1 до 1000 символов" }
+        val body=JSONObject().put("reason",reason.trim())
+        queue(session,id,OperationType.AWAIT_PARTS,body) { row ->
+            check(row.getString("status")=="in_progress") { "Приостановить можно только начатую заявку" }
+            row.put("status","awaiting_parts")
+        }
+        trySync(session)
+    }
+
+    override fun resume(session: CrewSession,id: String) {
+        queue(session,id,OperationType.RESUME) { row ->
+            check(row.getString("status")=="awaiting_parts") { "Заявка не ожидает материалы" }
+            row.put("status","in_progress")
+        }
+        trySync(session)
+    }
+
     override fun addPhoto(session: CrewSession,id: String,path: String,kind: PhotoKind) = synchronized(lock) {
-        requireWrite(session); val state=load(session); val row=requireRow(session,state,id); val file=File(path)
+        requireMember(session); val state=load(session); val row=requireRow(session,state,id); val file=File(path)
         require(file.isFile && file.length()>0) { "Файл снимка отсутствует" }
         require(file.length()<=5L*1024*1024) { "Фотография превышает 5 МБ. Уменьшите качество съёмки и повторите." }
         if(state.getJSONArray("photos").objects().any { it.optString("path")==file.canonicalPath }) return@synchronized
@@ -122,9 +167,10 @@ class ApiRepairRepository(private val context: Context) : RepairRepository {
         check(if(kind==PhotoKind.BEFORE) status in setOf("assigned","in_progress") else status in setOf("in_progress","completed")) { "Фото недоступно на этом этапе" }
         val photo=JSONObject().put("id",UUID.randomUUID().toString()).put("orderId",id).put("path",file.canonicalPath).put("kind",kind.name.lowercase()).put("createdAt",System.currentTimeMillis())
         state.getJSONArray("photos").put(photo)
-        state.getJSONArray("operations").put(JSONObject().put("id",photo.getString("id")).put("orderId",id).put("type","photo").put("body",photo).put("state","LOCAL").put("createdAt",System.currentTimeMillis()))
+        state.getJSONArray("operations").put(JSONObject().put("id",photo.getString("id")).put("orderId",id).put("type",OperationType.PHOTO.wire).put("body",photo).put("state","LOCAL").put("createdAt",System.currentTimeMillis()))
         save(session,state); trySync(session)
     }
+
     override fun photos(session: CrewSession,id: String): List<RepairPhoto> = synchronized(lock) {
         val state=load(session); requireRow(session,state,id)
         try {
@@ -141,56 +187,99 @@ class ApiRepairRepository(private val context: Context) : RepairRepository {
         } catch (_: IOException) { /* Saved files remain available offline. */ }
         state.getJSONArray("photos").objects().filter { it.optString("orderId")==id }.map { RepairPhoto(it.getString("id"),id,it.getString("path"),PhotoKind.valueOf(it.getString("kind").uppercase()),it.getLong("createdAt")) }
     }
+
     override fun materials(session: CrewSession,id: String): List<EquipmentMaterial> = synchronized(lock) {
         val state=load(session); val row=requireRow(session,state,id)
         try { state.getJSONObject("documents").put(id,ApiClient.request("GET","/equipment/${row.getString("equipmentId")}/documents",session=session)); save(session,state) }
         catch (_: IOException) { }
         (state.getJSONObject("documents").optJSONArray(id) ?: JSONArray()).objects().map { EquipmentMaterial(it.getString("id"),it.getString("title"),it.optString("body"),it.optString("url").takeIf { value -> value.isNotBlank() && value!="null" }) }
     }
-    override fun operations(session: CrewSession): List<RepairOperation> = synchronized(lock) {
-        verify(session); load(session).getJSONArray("operations").objects().map { RepairOperation(it.getString("id"),it.getString("orderId"),when(it.getString("type")){"start"->"Начало работы";"complete"->"Завершение работы";else->"Фотография"},QueueState.valueOf(it.getString("state")),it.getLong("createdAt")) }
+
+    override fun stock(session: CrewSession): List<StockMaterial> = synchronized(lock) {
+        verify(session); val state=load(session)
+        try {
+            val remote = ApiClient.request("GET","/materials",session=session) as JSONArray
+            state.put("stock", remote); save(session,state)
+        } catch (error: IOException) {
+            if (!state.has("stock")) throw IOException("Склад недоступен без соединения с API", error)
+        }
+        parseStock(state.optJSONArray("stock") ?: JSONArray())
     }
+
+    override fun operations(session: CrewSession): List<RepairOperation> = synchronized(lock) {
+        verify(session); load(session).getJSONArray("operations").objects().map {
+            val type = OperationType.fromWire(it.getString("type"))
+            RepairOperation(it.getString("id"),it.getString("orderId"),type?.label ?: "Фотография",QueueState.valueOf(it.getString("state")),it.getLong("createdAt"),
+                it.optString("error").takeUnless { value -> value.isBlank() })
+        }
+    }
+
     override fun enqueueLocal(session: CrewSession) = sync(session)
+
     private fun trySync(session: CrewSession) { try { sync(session) } catch (_: IOException) { } }
+
     override fun sync(session: CrewSession) = synchronized(lock) {
-        requireWrite(session); val state=load(session); val entries=state.getJSONArray("operations"); val blocked=mutableSetOf<String>()
+        requireMember(session); val state=load(session); val entries=state.getJSONArray("operations"); val blocked=mutableSetOf<String>()
         for (op in entries.objects()) {
             val id=op.getString("orderId")
-            if(op.getString("state")=="CONFLICT") { blocked.add(id); continue }
-            if(op.getString("state")=="SYNCED" || id in blocked) continue
+            val entry=queueEntry(op)
+            if(entry.state==QueueState.CONFLICT) { blocked.add(id); continue }
+            if(entry.state==QueueState.SYNCED || id in blocked) continue
             op.put("state","WAITING"); save(session,state)
             try {
-                val type=op.getString("type"); val body=op.getJSONObject("body")
-                val result=if(type=="photo") ApiClient.upload("/work-orders/$id/photos",File(body.getString("path")),body.getString("kind"),op.getString("id"),session)
-                else {
+                val body=op.getJSONObject("body")
+                var result: Any?
+                if(entry.type==OperationType.PHOTO) {
+                    result=ApiClient.upload("/work-orders/$id/photos",File(body.getString("path")),body.getString("kind"),op.getString("id"),session)
+                } else {
                     val server=(ApiClient.request("GET","/work-orders/$id",session=session) as JSONObject).getJSONObject("workOrder")
-                    if(type=="start" && server.getString("status") in setOf("in_progress","completed","closed")) server
-                    else if(type=="complete" && server.getString("status") in setOf("completed","closed") && server.optString("completionReport")==body.optString("report")) server
+                    val settled=if(entry.type==OperationType.COMPLETE)
+                        QueueRules.completedAlready(server.getString("status"),body.optString("report"),server.optString("completionReport"))
+                    else QueueRules.alreadySettled(entry.type,server.getString("status"))
+                    if(settled) result=server
                     else {
-                        if(type=="complete") {
+                        if(entry.type==OperationType.COMPLETE) {
                             val serverStart=timestamp(server.optString("actualStart")); val clientEnd=timestamp(body.optString("actualEnd"))
                             // C# records its own start time when actualStart was queued offline; omit an earlier end.
                             if(serverStart!=null && clientEnd!=null && clientEnd<=serverStart) { body.remove("actualEnd"); op.put("body",body); save(session,state) }
                         }
-                        try { ApiClient.request("POST","/work-orders/$id/$type",body,op.getString("id"),session=session) }
+                        try { result=ApiClient.request("POST","/work-orders/$id/${entry.type.path}",body,op.getString("id"),session=session) }
                         catch(error: ApiException) {
-                            if(type!="complete" || error.status!=400 || !body.has("actualEnd") || error.message?.contains("время завершения")!=true) throw error
+                            if(entry.type!=OperationType.COMPLETE || error.status!=400 || !body.has("actualEnd") || error.message?.contains("время завершения")!=true) throw error
                             // Server clock is ahead of the device: let the API use its own completion time.
                             body.remove("actualEnd"); op.put("body",body); save(session,state)
-                            ApiClient.request("POST","/work-orders/$id/$type",body,op.getString("id"),session=session)
+                            result=ApiClient.request("POST","/work-orders/$id/${entry.type.path}",body,op.getString("id"),session=session)
                         }
                     }
                 }
-                if(type=="photo") state.getJSONArray("photos").objects().firstOrNull { it.getString("id")==op.getString("id") }?.put("serverId",(result as JSONObject).getString("id"))
-                else if(!entries.objects().any { it !== op && it.getString("orderId")==id && it.getString("type") in setOf("start","complete") && it.getString("state")!="SYNCED" }) storeOrder(state,result as JSONObject)
-                op.put("state","SYNCED"); save(session,state)
+                if(entry.type==OperationType.PHOTO) state.getJSONArray("photos").objects().firstOrNull { it.getString("id")==op.getString("id") }?.put("serverId",(result as JSONObject).getString("id"))
+                else {
+                    val later=entries.objects().any { it.optString("id") != op.optString("id") && it.getString("orderId")==id && it.optString("state")!="SYNCED" &&
+                        (OperationType.fromWire(it.optString("type")) in mutableTypes) }
+                    if(!later) storeOrder(state,result as JSONObject)
+                }
+                op.put("state","SYNCED"); op.remove("error"); save(session,state)
             } catch (error: ApiException) {
-                if(error.status in setOf(400,403,404,409,422)) { op.put("state","CONFLICT"); blocked.add(id); save(session,state) }
+                if(error.status in setOf(400,403,404,409,422)) {
+                    op.put("state","CONFLICT"); op.put("error",error.message ?: "Сервер отклонил операцию")
+                    blocked.add(id); save(session,state)
+                }
                 else throw error
             }
         }
     }
+
     override fun close() = Unit
+
+    private fun parseStock(rows: JSONArray): List<StockMaterial> = rows.objects().mapNotNull { row ->
+        if (row.has("isActive") && !row.optBoolean("isActive", true)) return@mapNotNull null
+        StockMaterial(
+            row.optString("id"), row.optString("code"), row.optString("name"), row.optString("unit"),
+            decimal(row.opt("quantity")), decimal(row.opt("minQuantity")), decimal(row.opt("price")),
+            row.optString("storagePlace").ifBlank { row.optString("location") })
+    }
+    private fun decimal(value: Any?): BigDecimal = try { BigDecimal(value?.toString() ?: "0") } catch (_: NumberFormatException) { BigDecimal.ZERO }
+
     private fun model(row: JSONObject) = RepairOrder(row.getString("id"),row.getString("number"),row.optString("equipmentName",row.optString("equipmentId")),row.optString("description"),OrderStatus.valueOf(row.getString("status").uppercase()),mapOf("low" to "Низкий","medium" to "Средний","high" to "Высокий","critical" to "Критический")[row.optString("priority")] ?: row.optString("priority"),timestamp(row.optString("plannedEnd")) ?: 0L,row.optString("brigadeId"),timestamp(row.optString("actualStart")),timestamp(row.optString("actualEnd")),row.optString("completionReport").takeUnless { it=="null" }.orEmpty(),row.optString("updatedAt").hashCode())
     private fun timestamp(value: String): Long? {
         if(value.isBlank() || value=="null") return null

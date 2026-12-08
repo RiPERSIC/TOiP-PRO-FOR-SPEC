@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, http } from '../../../api/client';
 import {
+  describeApiError,
+  extractFieldErrors,
+  pickFieldError,
+} from '../../../api/errors';
+import {
   Badge,
   Button,
   Field,
@@ -31,12 +36,14 @@ const ROLE_OPTIONS = (Object.keys(ROLE_LABELS) as UserRole[]).map((value) => ({
 export function RoleChangeModal({ open, user, self = false, onClose, onSaved }: RoleChangeModalProps) {
   const toast = useToast();
   const [role, setRole] = useState<UserRole>('brigade_member');
+  const [roleError, setRoleError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open || !user) return;
     setRole(user.role);
+    setRoleError(null);
     setSubmitError(null);
     setSaving(false);
   }, [open, user]);
@@ -66,7 +73,9 @@ export function RoleChangeModal({ open, user, self = false, onClose, onSaved }: 
       );
       onClose();
     } catch (caught) {
-      const message = caught instanceof ApiError ? caught.message : 'Не удалось изменить роль.';
+      const message = describeApiError(caught, 'Не удалось изменить роль.');
+      const details = extractFieldErrors(caught instanceof ApiError ? caught.details : undefined);
+      setRoleError(pickFieldError(details, 'role') ?? null);
       setSubmitError(message);
       toast.error(message);
     } finally {
@@ -109,6 +118,7 @@ export function RoleChangeModal({ open, user, self = false, onClose, onSaved }: 
         <Field
           label="Новая роль"
           htmlFor="user-role-select"
+          error={roleError}
           hint={
             unchanged
               ? 'Выберите роль, отличную от текущей.'
@@ -118,8 +128,12 @@ export function RoleChangeModal({ open, user, self = false, onClose, onSaved }: 
           <Select
             id="user-role-select"
             value={role}
-            onChange={(value) => setRole(value as UserRole)}
+            onChange={(value) => {
+              setRole(value as UserRole);
+              setRoleError(null);
+            }}
             options={ROLE_OPTIONS}
+            invalid={Boolean(roleError)}
             autoFocus
           />
         </Field>

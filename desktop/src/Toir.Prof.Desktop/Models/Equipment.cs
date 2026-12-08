@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Avalonia.Media;
 
 namespace Toir.Prof.Desktop.Models;
 
@@ -22,6 +23,19 @@ public sealed record Equipment(
 {
     [JsonIgnore]
     public string StatusLabel => Labels.Status(Status);
+
+    [JsonIgnore]
+    public string StatusColor => Status switch
+    {
+        "active" => "#176B4D",
+        "repair" => "#A85A00",
+        "idle" => "#6B7280",
+        "decommissioned" => "#374151",
+        _ => "#374151"
+    };
+
+    [JsonIgnore]
+    public IBrush StatusBrush => new SolidColorBrush(Color.Parse(StatusColor));
 
     [JsonIgnore]
     public string Title => $"{Name} · {Model}";

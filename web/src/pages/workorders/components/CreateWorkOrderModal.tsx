@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ApiError, http } from '../../../api/client';
 import {
+  describeApiError,
+  extractFieldErrors,
+  pickFieldError,
+} from '../../../api/errors';
+import {
   Button,
   Field,
   Input,
@@ -35,8 +40,31 @@ export interface CreateWorkOrderModalProps {
 
 interface FormErrors {
   equipmentId?: string;
+  type?: string;
+  priority?: string;
   description?: string;
+  reason?: string;
+  brigadeId?: string;
+  plannedStart?: string;
   plannedEnd?: string;
+}
+
+function serverFieldErrors(error: unknown): FormErrors {
+  const details = extractFieldErrors(error instanceof ApiError ? error.details : undefined);
+  const next: FormErrors = {};
+  const take = (field: keyof FormErrors, ...names: string[]) => {
+    const message = pickFieldError(details, ...names);
+    if (message) next[field] = message;
+  };
+  take('equipmentId', 'equipmentId', 'equipment_id', 'equipment');
+  take('type', 'type');
+  take('priority', 'priority');
+  take('description', 'description');
+  take('reason', 'reason');
+  take('brigadeId', 'brigadeId', 'brigade_id', 'brigade');
+  take('plannedStart', 'plannedStart', 'planned_start');
+  take('plannedEnd', 'plannedEnd', 'planned_end');
+  return next;
 }
 
 /**
@@ -89,6 +117,7 @@ export function CreateWorkOrderModal({
   const [plannedStart, setPlannedStart] = useState('');
   const [plannedEnd, setPlannedEnd] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -103,6 +132,7 @@ export function CreateWorkOrderModal({
     setPlannedStart('');
     setPlannedEnd('');
     setErrors({});
+    setSubmitError(null);
     setSaving(false);
   }, [open, presetEquipmentId]);
 
@@ -162,6 +192,7 @@ export function CreateWorkOrderModal({
     if (Object.keys(nextErrors).length > 0) return;
 
     setSaving(true);
+    setSubmitError(null);
     try {
       const response = await http.post<WorkOrder>('/work-orders', {
         equipmentId,
@@ -179,10 +210,12 @@ export function CreateWorkOrderModal({
       onCreated?.(created);
       onClose();
     } catch (error) {
-      const message =
-        error instanceof ApiError
-          ? error.message
-          : 'Не удалось создать заявку. Попробуйте ещё раз.';
+      const message = describeApiError(
+        error,
+        'Не удалось создать заявку. Попробуйте ещё раз.',
+      );
+      setErrors((current) => ({ ...current, ...serverFieldErrors(error) }));
+      setSubmitError(message);
       toast.error(message);
     } finally {
       setSaving(false);
@@ -216,6 +249,12 @@ export function CreateWorkOrderModal({
         {equipmentQuery.error ? (
           <div className="wo-create__alert" role="alert">
             {equipmentQuery.error}
+          </div>
+        ) : null}
+
+        {submitError ? (
+          <div className="wo-create__alert" role="alert">
+            {submitError}
           </div>
         ) : null}
 
@@ -265,44 +304,65 @@ export function CreateWorkOrderModal({
             )}
           </Field>
 
-          <Field label="Тип" htmlFor="wo-create-type">
+          <Field label="Тип" htmlFor="wo-create-type" error={errors.type}>
             <Select
               id="wo-create-type"
               value={type}
-              onChange={(value) => setType(value as WorkOrderType)}
+              onChange={(value) => {
+                setType(value as WorkOrderType);
+                setErrors((current) => ({ ...current, type: undefined }));
+              }}
               options={TYPE_OPTIONS}
+              invalid={Boolean(errors.type)}
             />
           </Field>
 
-          <Field label="Приоритет" htmlFor="wo-create-priority">
+          <Field label="Приоритет" htmlFor="wo-create-priority" error={errors.priority}>
             <Select
               id="wo-create-priority"
               value={priority}
-              onChange={(value) => setPriority(value as Priority)}
+              onChange={(value) => {
+                setPriority(value as Priority);
+                setErrors((current) => ({ ...current, priority: undefined }));
+              }}
               options={PRIORITY_OPTIONS}
+              invalid={Boolean(errors.priority)}
             />
           </Field>
 
-          <Field label="Бригада" htmlFor="wo-create-brigade" hint="Необязательно — можно назначить позже.">
+          <Field
+            label="Бригада"
+            htmlFor="wo-create-brigade"
+            hint="Необязательно — можно назначить позже."
+            error={errors.brigadeId}
+          >
             {brigadesQuery.loading ? (
               <Skeleton h={38} radius="var(--radius-sm)" />
             ) : (
               <Select
                 id="wo-create-brigade"
                 value={brigadeId}
-                onChange={setBrigadeId}
+                onChange={(value) => {
+                  setBrigadeId(value);
+                  setErrors((current) => ({ ...current, brigadeId: undefined }));
+                }}
                 options={brigadeOptions}
                 placeholder="Без бригады"
+                invalid={Boolean(errors.brigadeId)}
               />
             )}
           </Field>
 
-          <Field label="Плановая дата начала" htmlFor="wo-create-start">
+          <Field label="Плановая дата начала" htmlFor="wo-create-start" error={errors.plannedStart}>
             <Input
               id="wo-create-start"
               type="date"
               value={plannedStart}
-              onChange={(event) => setPlannedStart(event.target.value)}
+              onChange={(event) => {
+                setPlannedStart(event.target.value);
+                setErrors((current) => ({ ...current, plannedStart: undefined }));
+              }}
+              invalid={Boolean(errors.plannedStart)}
             />
           </Field>
 
@@ -344,13 +404,22 @@ export function CreateWorkOrderModal({
             />
           </Field>
 
-          <Field label="Причина" htmlFor="wo-create-reason" className="wo-create__full">
+          <Field
+            label="Причина"
+            htmlFor="wo-create-reason"
+            className="wo-create__full"
+            error={errors.reason}
+          >
             <Textarea
               id="wo-create-reason"
               rows={2}
               value={reason}
-              onChange={(event) => setReason(event.target.value)}
+              onChange={(event) => {
+                setReason(event.target.value);
+                setErrors((current) => ({ ...current, reason: undefined }));
+              }}
               placeholder="Причина обращения: износ, авария, график ТО…"
+              invalid={Boolean(errors.reason)}
             />
           </Field>
         </div>

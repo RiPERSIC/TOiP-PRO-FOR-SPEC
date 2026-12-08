@@ -13,18 +13,23 @@
 
 ## Backend
 
-Документация backend остаётся рядом с исходниками, чтобы ссылки из
-`toir-prof-backend/README.md` и скриптов не ломались:
+Актуальная документация C# API лежит рядом с исходниками в `backend/docs/`:
 
-- [INTEGRATION.md](../../toir-prof-backend/docs/INTEGRATION.md) — подключение
+- [INTEGRATION.md](../../backend/docs/INTEGRATION.md) — подключение
   реального API и отличия от mock;
-- [DATABASE.md](../../toir-prof-backend/docs/DATABASE.md) — схема и
-  бизнес-правила;
-- [LOCAL-WINDOWS.md](../../toir-prof-backend/docs/LOCAL-WINDOWS.md) — запуск без
-  Docker;
-- [openapi.json](../../toir-prof-backend/docs/openapi.json) — OpenAPI-схема;
-- [API-CONTRACT.original.md](../../toir-prof-backend/docs/API-CONTRACT.original.md) —
-  исходный контракт версии 1.0.
+- [DATABASE.md](../../backend/docs/DATABASE.md) — схема и бизнес-правила;
+- [openapi.json](../../backend/docs/openapi.json) — OpenAPI-схема;
+- [API-CONTRACT.original.md](../../backend/docs/API-CONTRACT.original.md) —
+  исходный контракт версии 1.0;
+- [REQUIREMENTS.md](../../backend/docs/REQUIREMENTS.md) — соответствие
+  требованиям;
+- [VERIFICATION.md](../../backend/docs/VERIFICATION.md) — результаты проверок.
+
+Запуск без Docker, тесты и диагностика описаны в
+[корневом README](../../README.md) и [backend/README.md](../../backend/README.md).
+
+Python-бэкенд и Rust-клиент перенесены в
+[архив](../archive/) и не поддерживаются.
 
 ## Правила
 

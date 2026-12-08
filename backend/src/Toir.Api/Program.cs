@@ -1,7 +1,9 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.HttpsPolicy;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpOverrides;
 using Npgsql;
 using Toir.Api;
 
@@ -15,12 +17,42 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(settings);
 builder.Services.AddSingleton(source);
 builder.Services.AddSingleton<Security>();
+builder.Services.AddSingleton<EventHub>();
 builder.Services.AddSingleton<Api>();
+
+if (settings.RequireHttps)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+        // The API normally runs behind a local reverse proxy (Caddy/Nginx/IIS).
+        o.KnownIPNetworks.Clear();
+        o.KnownProxies.Clear();
+        o.ForwardLimit = 1;
+    });
+    builder.Services.AddHsts(o =>
+    {
+        o.MaxAge = TimeSpan.FromDays(365);
+        o.IncludeSubDomains = true;
+        o.Preload = false;
+    });
+    builder.Services.Configure<HttpsRedirectionOptions>(o =>
+    {
+        o.HttpsPort = 443;
+        o.RedirectStatusCode = StatusCodes.Status307TemporaryRedirect;
+    });
+}
 builder.Services.Configure<FormOptions>(o => { o.MultipartBodyLengthLimit = 6 * 1024 * 1024; o.ValueLengthLimit = 1024 * 1024; });
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 6 * 1024 * 1024);
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(settings.CorsOrigins).WithMethods("GET", "POST", "PUT", "DELETE", "OPTIONS").WithHeaders("Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID").WithExposedHeaders("Retry-After", "Content-Disposition", "X-Request-ID")));
 if (Environment.GetEnvironmentVariable("DISABLE_HOUSEKEEPING") != "1") builder.Services.AddHostedService<Housekeeping>();
 var app = builder.Build();
+if (settings.RequireHttps)
+{
+    app.UseForwardedHeaders();
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
 Files.RegisterFont(settings);
 app.UseCors();
 app.Use(async (http, next) =>
@@ -85,7 +117,14 @@ app.MapGet("/openapi.json", () => Results.File(Path.Combine(settings.Root, "docs
 app.MapGet("/health", async () => { await using var connection = await source.OpenConnectionAsync(); await new Db(connection).One("SELECT 1"); return Results.Json(Json.Ok(new { status = "ok", database = "postgresql", contract = "2.0.0", runtime = "ASP.NET Core / C#" }), Json.Options); });
 var api = app.Services.GetRequiredService<Api>();
 var security = app.Services.GetRequiredService<Security>();
-foreach (var prefix in new[] { "/api/v1", "/api" }) { var g = app.MapGroup(prefix); People.Map(api, g, security); Catalogs.Map(api, g); Schedules.Map(api, g); WorkOrders.Map(api, g); Analytics.Map(api, g); Files.Map(api, g, settings); }
+var events = app.Services.GetRequiredService<EventHub>();
+foreach (var prefix in new[] { "/api/v1", "/api" })
+{
+    var g = app.MapGroup(prefix);
+    People.Map(api, g, security); Catalogs.Map(api, g); Schedules.Map(api, g); WorkOrders.Map(api, g); Analytics.Map(api, g); Reports.Map(api, g); Files.Map(api, g, settings);
+    g.MapGet("/events", async (HttpContext http) => await EventStream.Stream(http, security, events, source))
+        .WithMetadata(new ApiRoute("GET", "/events"));
+}
 await app.RunAsync();
 
 static async Task Limit(string key, int limit, NpgsqlDataSource source) { await using var conn = await source.OpenConnectionAsync(); var r = await new Db(conn).One("INSERT INTO rate_buckets(key,bucket,hits) VALUES($1,floor(extract(epoch FROM clock_timestamp())/60)::bigint,1) ON CONFLICT(key,bucket) DO UPDATE SET hits=rate_buckets.hits+1 RETURNING hits", key); if (r!.Num("hits") > limit) throw new ApiError(429, "Превышен лимит запросов"); }

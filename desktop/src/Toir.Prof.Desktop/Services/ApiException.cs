@@ -41,6 +41,6 @@ public sealed class ApiException : Exception
         _ => string.IsNullOrWhiteSpace(Message) ? $"Ошибка сервера (HTTP {StatusCode})" : Message
     };
 
-    public static ApiException Network(string message = "Ошибка соединения с сервером. Проверьте адрес API и сеть.") =>
+    public static ApiException Network(string message = "Ошибка соединения с сервером. Проверьте доступность сети.") =>
         new(0, message, "NETWORK_ERROR");
 }

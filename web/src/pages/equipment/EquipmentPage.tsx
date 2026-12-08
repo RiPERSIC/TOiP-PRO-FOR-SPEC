@@ -6,14 +6,16 @@ import {
   DataTable,
   ErrorState,
   Field,
+  ImportModal,
   Input,
   Select,
   Skeleton,
   StatusBadge,
 } from '../../components/ui';
 import type { Column } from '../../components/ui';
-import { IconRefresh } from '../../components/ui/icons';
+import { IconRefresh, IconUpload } from '../../components/ui/icons';
 import { useApiQuery } from '../../hooks/useApiQuery';
+import { useAuth } from '../../store/auth';
 import { EQUIPMENT_STATUS_LABELS } from '../../types';
 import type {
   Equipment,
@@ -45,10 +47,13 @@ function timestamp(value?: string): number {
 /** Реестр оборудования: статусные карточки, фильтры и клиентская пагинация. */
 export default function EquipmentPage() {
   const navigate = useNavigate();
+  const { hasRole } = useAuth();
+  const canImport = hasRole(['admin', 'engineer']);
 
   const [search, setSearch] = useState('');
   const [workshopId, setWorkshopId] = useState('');
   const [status, setStatus] = useState<EquipmentStatus | ''>('');
+  const [importOpen, setImportOpen] = useState(false);
 
   const summaryQuery = useApiQuery<EquipmentStatusSlice[]>('/equipment/status-summary');
   const listQuery = useApiQuery<Paginated<Equipment>>('/equipment', {
@@ -136,20 +141,31 @@ export default function EquipmentPage() {
           <h1>Оборудование</h1>
           <span className="subtitle">Паспортный учёт и состояние оборудования цехов</span>
         </div>
-        <span className="eq-count">
-          {listQuery.loading && !listQuery.data ? (
-            <Skeleton w={110} h={14} />
-          ) : listQuery.error ? (
-            <span className="faint">—</span>
-          ) : (
-            <>
-              Найдено: <strong>{formatNumber(rows.length)}</strong>
-              {rows.length !== total ? (
-                <span className="eq-count__total"> из {formatNumber(total)}</span>
-              ) : null}
-            </>
-          )}
-        </span>
+        <div className="eq-actions">
+          <span className="eq-count">
+            {listQuery.loading && !listQuery.data ? (
+              <Skeleton w={110} h={14} />
+            ) : listQuery.error ? (
+              <span className="faint">—</span>
+            ) : (
+              <>
+                Найдено: <strong>{formatNumber(rows.length)}</strong>
+                {rows.length !== total ? (
+                  <span className="eq-count__total"> из {formatNumber(total)}</span>
+                ) : null}
+              </>
+            )}
+          </span>
+          {canImport ? (
+            <Button
+              variant="secondary"
+              icon={<IconUpload size={16} />}
+              onClick={() => setImportOpen(true)}
+            >
+              Импорт
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       <StatusSummaryCards
@@ -212,6 +228,16 @@ export default function EquipmentPage() {
           pageSizeOptions={[25, 50, 100]}
         />
       )}
+
+      <ImportModal
+        open={importOpen}
+        entity="equipment"
+        onClose={() => setImportOpen(false)}
+        onImported={() => {
+          listQuery.refresh();
+          summaryQuery.refresh();
+        }}
+      />
     </div>
   );
 }

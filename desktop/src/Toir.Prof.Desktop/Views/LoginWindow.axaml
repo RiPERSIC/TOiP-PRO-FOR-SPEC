@@ -4,8 +4,8 @@
         x:Class="Toir.Prof.Desktop.Views.LoginWindow"
         x:DataType="vm:LoginViewModel"
         Title="ТОиР-Проф — вход"
-        Width="980" Height="660"
-        MinWidth="900" MinHeight="620"
+        Width="980" Height="700"
+        MinWidth="900" MinHeight="640"
         CanResize="False"
         WindowStartupLocation="CenterScreen"
         KeyDown="OnKeyDown">
@@ -42,37 +42,52 @@
       </StackPanel>
     </Border>
 
-    <Border Grid.Column="1" Padding="64,48" Background="{StaticResource BackgroundBrush}">
-      <StackPanel Width="360" VerticalAlignment="Center" Spacing="14">
+    <Border Grid.Column="1" Padding="64,44" Background="{StaticResource BackgroundBrush}">
+      <StackPanel Width="360" VerticalAlignment="Center" Spacing="12">
         <TextBlock Classes="h1" Text="Вход в систему" />
-        <TextBlock Classes="muted" Text="Введите адрес сервера и учётные данные" Margin="0,0,0,8" />
+        <TextBlock Classes="muted" Text="Введите адрес сервера и учётные данные" Margin="0,0,0,6" />
 
         <TextBlock Text="Адрес API" FontWeight="SemiBold" FontSize="13" />
-        <TextBox Text="{Binding ApiUrl}" Watermark="http://127.0.0.1:5188/api/v1" />
+        <TextBox Text="{Binding ApiUrl}" Watermark="http://127.0.0.1:5188/api/v1"
+                 IsEnabled="{Binding IsNotBusy}" />
         <TextBlock Classes="caption" Text="На другом компьютере укажите IP сервера, например http://192.168.1.10:5188/api/v1" />
 
-        <TextBlock Text="Email" FontWeight="SemiBold" FontSize="13" Margin="0,4,0,0" />
-        <TextBox Text="{Binding Email}" Watermark="Введите email" />
+        <TextBlock Text="Email" FontWeight="SemiBold" FontSize="13" Margin="0,2,0,0" />
+        <TextBox Text="{Binding Email}" Watermark="Введите email" IsEnabled="{Binding IsNotBusy}" />
 
-        <TextBlock Text="Пароль" FontWeight="SemiBold" FontSize="13" Margin="0,4,0,0" />
+        <TextBlock Text="Пароль" FontWeight="SemiBold" FontSize="13" Margin="0,2,0,0" />
         <Grid ColumnDefinitions="*,Auto">
-          <TextBox Grid.Column="0" Text="{Binding Password}" PasswordChar="{Binding PasswordChar}" Watermark="Введите пароль" />
+          <TextBox Grid.Column="0" Text="{Binding Password}" PasswordChar="{Binding PasswordChar}"
+                   Watermark="Введите пароль" IsEnabled="{Binding IsNotBusy}" />
           <Button Grid.Column="1" Classes="ghost small" Margin="6,0,0,0"
                   Command="{Binding TogglePasswordCommand}"
-                  Content="{Binding PasswordToggleLabel}" />
+                  Content="{Binding PasswordToggleLabel}"
+                  IsEnabled="{Binding IsNotBusy}" />
         </Grid>
 
-        <CheckBox IsChecked="{Binding RememberUrl}" Content="Запомнить адрес сервера" Margin="0,2,0,0" />
+        <CheckBox IsChecked="{Binding RememberMe}" Content="Запомнить меня"
+                  IsEnabled="{Binding IsNotBusy}" Margin="0,2,0,0" />
 
         <Border IsVisible="{Binding HasError}" Background="{StaticResource DangerSoftBrush}" CornerRadius="8" Padding="12,9">
           <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource DangerBrush}" FontSize="13" />
         </Border>
 
-        <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                Command="{Binding LoginCommand}" IsEnabled="{Binding IsNotBusy}" Content="Войти" Margin="0,4,0,0" />
-        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="3" Margin="0,2,0,0" />
+        <Border IsVisible="{Binding HasStatus}" Background="{StaticResource SuccessSoftBrush}" CornerRadius="8" Padding="12,9">
+          <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource SuccessBrush}" FontSize="13" />
+        </Border>
 
-        <TextBlock Classes="caption" HorizontalAlignment="Center" Margin="0,10,0,0"
+        <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+          <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  Command="{Binding LoginCommand}" IsEnabled="{Binding IsNotBusy}"
+                  Content="{Binding LoginButtonText}" />
+          <Button Grid.Column="1" Classes="ghost small" Margin="10,0,0,0"
+                  Content="Восстановить пароль" Command="{Binding ForgotPasswordCommand}"
+                  IsEnabled="{Binding IsNotBusy}" />
+        </Grid>
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="3" Margin="0,2,0,0" />
+        <TextBlock Classes="caption" Text="Восстановление сохранённой сессии…" IsVisible="{Binding IsRestoring}" />
+
+        <TextBlock Classes="caption" HorizontalAlignment="Center" Margin="0,8,0,0"
                    Text="{Binding AppVersion, StringFormat='ТОиР-Проф · Avalonia · версия {0}'}" />
       </StackPanel>
     </Border>

@@ -99,9 +99,9 @@ TOiP-PRO-FOR-SPEC\
 
 | Команда | Что проверяет |
 |---|---|
-| `dotnet test backend\ToirProf.slnx -c Release` | C# API, 54 теста (нужна `TEST_DATABASE_URL`) |
-| `dotnet test desktop\Toir.Prof.Desktop.sln -c Release` | Avalonia-десктоп, 48 тестов |
-| `npm.cmd test` в `web\` | веб-клиент, 76 тестов |
+| `dotnet test backend\ToirProf.slnx -c Release` | C# API, 77 тестов (нужна `TEST_DATABASE_URL`) |
+| `dotnet test desktop\Toir.Prof.Desktop.sln -c Release` | Avalonia-десктоп, 114 тестов |
+| `npm.cmd test` в `web\` | веб-клиент, 110 тестов |
 | `gradlew.bat :app:testDebugUnitTest` в `android\` | Android unit-тесты |
 
 `test.cmd` сам поднимает PostgreSQL, создаёт `toir_test_csharp` и выставляет

@@ -5,15 +5,15 @@
              x:Class="Toir.Prof.Desktop.Views.ScheduleView"
              x:DataType="vm:ScheduleViewModel">
 
-  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
 
     <Border Classes="card flat" Padding="14">
       <WrapPanel>
-        <StackPanel Spacing="4" Margin="0,0,12,0" Width="220">
+        <StackPanel Spacing="4" Margin="0,0,10,0" Width="190">
           <TextBlock Classes="caption" Text="Поиск" />
           <TextBox Text="{Binding Search}" Watermark="Оборудование или вид ТО" />
         </StackPanel>
-        <StackPanel Spacing="4" Margin="0,0,12,0" Width="180">
+        <StackPanel Spacing="4" Margin="0,0,10,0" Width="150">
           <TextBlock Classes="caption" Text="Режим" />
           <ComboBox ItemsSource="{Binding ModeFilters}" SelectedItem="{Binding SelectedMode}"
                     HorizontalAlignment="Stretch">
@@ -24,7 +24,7 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
         </StackPanel>
-        <StackPanel Spacing="4" Margin="0,0,12,0" Width="160">
+        <StackPanel Spacing="4" Margin="0,0,10,0" Width="140">
           <TextBlock Classes="caption" Text="Статус" />
           <ComboBox ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding SelectedStatus}"
                     HorizontalAlignment="Stretch">
@@ -35,13 +35,40 @@
             </ComboBox.ItemTemplate>
           </ComboBox>
         </StackPanel>
-        <StackPanel Spacing="4" Margin="0,0,12,0" Width="150">
+        <StackPanel Spacing="4" Margin="0,0,10,0" Width="170">
+          <TextBlock Classes="caption" Text="Вид ТО" />
+          <ComboBox ItemsSource="{Binding MaintenanceTypeFilters}" SelectedItem="{Binding SelectedMaintenanceType}"
+                    HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="models:FilterOption">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,10,0" Width="130">
           <TextBlock Classes="caption" Text="С даты" />
           <DatePicker SelectedDate="{Binding FromDate}" HorizontalAlignment="Stretch" />
         </StackPanel>
-        <StackPanel Spacing="4" Margin="0,0,12,0" Width="150">
+        <StackPanel Spacing="4" Margin="0,0,10,0" Width="130">
           <TextBlock Classes="caption" Text="По дату" />
           <DatePicker SelectedDate="{Binding ToDate}" HorizontalAlignment="Stretch" />
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,10,0" Width="150">
+          <TextBlock Classes="caption" Text="Сортировка" />
+          <ComboBox ItemsSource="{Binding SortFilters}" SelectedItem="{Binding SelectedSort}"
+                    HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="models:FilterOption">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <StackPanel Spacing="4" Margin="0,0,10,0" Width="100">
+          <TextBlock Classes="caption" Text="Страница" />
+          <ComboBox ItemsSource="{Binding PageSizes}" SelectedItem="{Binding PageSize}"
+                    HorizontalAlignment="Stretch" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" Margin="0,0,0,12">
           <Button Classes="primary" Content="Найти" Command="{Binding SearchCommand}" />
@@ -52,16 +79,71 @@
       </WrapPanel>
     </Border>
 
-    <DataGrid Grid.Row="1" ItemsSource="{Binding Items}" AutoGenerateColumns="False" IsReadOnly="True"
-              x:CompileBindings="False">
+    <Border Grid.Row="1" Classes="card" Padding="12">
+      <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+          <Button Classes="ghost small" Content="←" Command="{Binding PreviousCalendarCommand}" />
+          <TextBlock Grid.Column="1" Text="{Binding CalendarTitle}" FontSize="14" FontWeight="SemiBold"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <Button Grid.Column="2" Classes="ghost small" Content="Сегодня" Command="{Binding ShowTodayCommand}"
+                  Margin="0,0,6,0" />
+          <Button Grid.Column="3" Classes="ghost small" Content="{Binding CalendarToggleLabel}"
+                  Command="{Binding ToggleCalendarViewCommand}" Margin="0,0,6,0" />
+          <Button Grid.Column="4" Classes="ghost small" Content="→" Command="{Binding NextCalendarCommand}" />
+        </Grid>
+
+        <UniformGrid Columns="7">
+          <TextBlock Text="Пн" Classes="caption" HorizontalAlignment="Center" />
+          <TextBlock Text="Вт" Classes="caption" HorizontalAlignment="Center" />
+          <TextBlock Text="Ср" Classes="caption" HorizontalAlignment="Center" />
+          <TextBlock Text="Чт" Classes="caption" HorizontalAlignment="Center" />
+          <TextBlock Text="Пт" Classes="caption" HorizontalAlignment="Center" />
+          <TextBlock Text="Сб" Classes="caption" HorizontalAlignment="Center" />
+          <TextBlock Text="Вс" Classes="caption" HorizontalAlignment="Center" />
+        </UniformGrid>
+
+        <ItemsControl ItemsSource="{Binding CalendarDays}" x:CompileBindings="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="7" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Classes="calendar-day" Margin="1" Padding="4,2" MinHeight="28"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      Background="{Binding Background}" ToolTip.Tip="{Binding Tooltip}"
+                      Command="{Binding $parent[UserControl].DataContext.OpenCalendarDayCommand}"
+                      CommandParameter="{Binding}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding DayNumber}" FontSize="11" Foreground="{Binding Foreground}" />
+                  <Border Grid.Column="1" IsVisible="{Binding HasItems}" Background="#183B56" CornerRadius="7"
+                          MinWidth="14" Height="14" Padding="3,0">
+                    <TextBlock Text="{Binding CountLabel}" FontSize="8" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <DataGrid Grid.Row="2" ItemsSource="{Binding Items}" AutoGenerateColumns="False" IsReadOnly="True"
+              CanUserSortColumns="True" Sorting="OnSorting" LoadingRow="OnLoadingRow" x:CompileBindings="False">
       <DataGrid.Columns>
-        <DataGridTextColumn Header="Дата" Binding="{Binding PlannedDate, StringFormat='{}{0:dd.MM.yyyy}'}" Width="110" />
-        <DataGridTextColumn Header="Оборудование" Binding="{Binding EquipmentName}" Width="*" />
-        <DataGridTextColumn Header="Вид ТО" Binding="{Binding MaintenanceTypeName}" Width="200" />
-        <DataGridTextColumn Header="Статус" Binding="{Binding StatusLabel}" Width="130" />
-        <DataGridTextColumn Header="Бригада" Binding="{Binding BrigadeCode}" Width="120" />
-        <DataGridTextColumn Header="Примечание" Binding="{Binding Note}" Width="220" />
-        <DataGridTemplateColumn Header="Действия" Width="320">
+        <DataGridTextColumn Header="Дата" Binding="{Binding PlannedDate, StringFormat='{}{0:dd.MM.yyyy}'}"
+                            SortMemberPath="plannedDate" Width="105" />
+        <DataGridTextColumn Header="Оборудование" Binding="{Binding EquipmentName}"
+                            SortMemberPath="equipmentName" Width="*" />
+        <DataGridTextColumn Header="Вид ТО" Binding="{Binding MaintenanceTypeName}"
+                            SortMemberPath="maintenanceTypeName" Width="190" />
+        <DataGridTextColumn Header="Статус" Binding="{Binding StatusLabel}"
+                            SortMemberPath="status" Width="120" />
+        <DataGridTextColumn Header="Бригада" Binding="{Binding BrigadeCode}" Width="100" />
+        <DataGridTextColumn Header="Примечание" Binding="{Binding Note}" Width="200" />
+        <DataGridTemplateColumn Header="Действия" Width="310" CanUserSort="False">
           <DataGridTemplateColumn.CellTemplate>
             <DataTemplate>
               <StackPanel Orientation="Horizontal" Spacing="4">
@@ -71,7 +153,7 @@
                 <Button Classes="ghost small" Content="В заявку"
                         Command="{Binding $parent[UserControl].DataContext.CreateRequestCommand}"
                         CommandParameter="{Binding}" />
-                <Button Classes="ghost small" Content="Отменить"
+                <Button Classes="ghost small" Content="Удалить"
                         Command="{Binding $parent[UserControl].DataContext.CancelEntryCommand}"
                         CommandParameter="{Binding}" />
               </StackPanel>
@@ -81,7 +163,7 @@
       </DataGrid.Columns>
     </DataGrid>
 
-    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" Margin="2,0">
+    <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto" Margin="2,0">
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Classes="small" Content="← Назад" Command="{Binding PreviousPageCommand}"
                 IsEnabled="{Binding HasPrevious}" />
@@ -92,7 +174,7 @@
       <TextBlock Grid.Column="2" Text="{Binding TotalLabel}" VerticalAlignment="Center" Classes="muted" />
     </Grid>
 
-    <Border Grid.Row="1" Background="{StaticResource SurfaceBrush}" IsVisible="{Binding IsEmpty}"
+    <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}" IsVisible="{Binding IsEmpty}"
             CornerRadius="10" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
       <TextBlock Classes="muted" Text="Записей графика не найдено." />
     </Border>

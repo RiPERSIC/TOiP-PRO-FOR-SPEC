@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ApiError, http } from '../../../api/client';
 import {
+  describeApiError,
+  extractFieldErrors,
+  pickFieldError,
+} from '../../../api/errors';
+import {
   Button,
   ErrorState,
   Field,
@@ -78,8 +83,9 @@ export function AssignBrigadeModal({
       onAssigned();
       onClose();
     } catch (error) {
-      const message =
-        error instanceof ApiError ? error.message : 'Не удалось назначить бригаду.';
+      const message = describeApiError(error, 'Не удалось назначить бригаду.');
+      const details = extractFieldErrors(error instanceof ApiError ? error.details : undefined);
+      setFieldError(pickFieldError(details, 'brigadeId', 'brigade_id', 'brigade') ?? null);
       toast.error(message);
     } finally {
       setSaving(false);

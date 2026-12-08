@@ -3,6 +3,11 @@ import type { FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import {
+  describeApiError,
+  extractFieldErrors,
+  pickFieldError,
+} from '../../api/errors';
+import {
   Button,
   Checkbox,
   Field,
@@ -57,17 +62,9 @@ function storeRemember(value: boolean): void {
 }
 
 function describeLoginError(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.status === 401) return 'Неверный email или пароль';
-    if (error.status === 429) {
-      return error.message || 'Слишком много попыток входа. Попробуйте через минуту.';
-    }
-    if (error.status === 500) return 'Сервер временно недоступен. Попробуйте позже.';
-    if (error.status === 0) return 'Ошибка соединения с сервером. Проверьте доступность сети.';
-    return error.message || 'Не удалось выполнить вход.';
-  }
-  if (error instanceof Error && error.message) return error.message;
-  return 'Ошибка соединения с сервером. Проверьте доступность сети.';
+  // 401 на входе означает неверную пару, а не истёкшую сессию.
+  if (error instanceof ApiError && error.status === 401) return 'Неверный email или пароль';
+  return describeApiError(error, 'Не удалось выполнить вход.');
 }
 
 export default function LoginPage() {
@@ -124,6 +121,11 @@ export default function LoginPage() {
       await login(email.trim(), password);
       setJustLoggedIn(true);
     } catch (err) {
+      const details = err instanceof ApiError ? extractFieldErrors(err.details) : {};
+      const emailMessage = pickFieldError(details, 'email');
+      const passwordMessage = pickFieldError(details, 'password');
+      if (emailMessage) setEmailError(emailMessage);
+      if (passwordMessage) setPasswordError(passwordMessage);
       setServerError(describeLoginError(err));
     } finally {
       setLoading(false);

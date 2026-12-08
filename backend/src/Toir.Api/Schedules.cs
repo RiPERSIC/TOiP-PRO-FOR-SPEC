@@ -111,9 +111,24 @@ public static class Schedules
         }
         if (mode == "overdue")
             f.Add("sc.planned_date<CURRENT_DATE AND sc.status NOT IN('completed','cancelled')");
+        var sorts = new Dictionary<string, string>
+        {
+            ["plannedDate"] = "sc.planned_date",
+            ["status"] = "sc.status",
+            ["equipment"] = "e.name",
+            ["maintenanceType"] = "mt.name",
+            ["brigade"] = "b.code"
+        };
+        var sortBy = c.Q("sortBy");
+        var sortDir = c.Q("sortDir");
+        if (sortDir is not null && sortDir is not ("asc" or "desc"))
+            throw new ApiError(400, "sortDir: asc или desc");
+        if (sortBy is not null && !sorts.ContainsKey(sortBy))
+            throw new ApiError(400, "Некорректное поле сортировки: sortBy");
+        var order = sortBy is null && sortDir is null ? "sc.planned_date" : sorts.GetValueOrDefault(sortBy ?? "plannedDate", "sc.planned_date") + " " + (sortDir ?? "asc");
         if (mode is null)
-            return await Domain.Page(c, Select, Join, f, "sc.planned_date,sc.id", "schedule");
-        var rows = await c.Db.Query(Select + " " + Join + " WHERE " + f + " ORDER BY sc.planned_date,sc.id LIMIT 10000", f.Args.ToArray());
+            return await Domain.Page(c, Select, Join, f, order + ",sc.id", "schedule");
+        var rows = await c.Db.Query(Select + " " + Join + " WHERE " + f + " ORDER BY " + order + ",sc.id LIMIT 10000", f.Args.ToArray());
         return rows.Select(x => { var w = Wire.Of(x, "schedule"); if (mode == "overdue") w["status"] = "overdue"; return w; });
     }
     private static async Task<object?> CreateRequest(Call c)
@@ -145,7 +160,10 @@ public static class Schedules
         {
             await Domain.Brigade(c, e, b);
             await c.Db.Update("work_orders", w.Str("id"), new Row { ["status"] = "assigned", ["brigade_id"] = b });
+            if (sc.Str("status") == "planned")
+                await c.Db.Update("schedules", c.Id, new Row { ["status"] = "assigned" });
         }
+        c.Emit("work_order", w.Str("id"), sc["brigade_id"] is null ? "created" : "assigned");
         return await Domain.OrderWire(c, w.Str("id"));
     }
 }

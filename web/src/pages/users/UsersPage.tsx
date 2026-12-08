@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError, http } from '../../api/client';
+import { describeApiError } from '../../api/errors';
 import {
   Avatar,
   Badge,
@@ -123,8 +124,7 @@ export default function UsersPage() {
       setToggleTarget(null);
       usersQuery.refresh();
     } catch (caught) {
-      const message = caught instanceof ApiError ? caught.message : 'Не удалось изменить статус.';
-      toast.error(message);
+      toast.error(describeApiError(caught, 'Не удалось изменить статус.'));
     } finally {
       setToggling(false);
     }

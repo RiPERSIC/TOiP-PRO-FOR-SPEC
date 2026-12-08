@@ -177,6 +177,84 @@
   margin-left: auto;
 }
 
+/* ---------- Индикатор SSE-соединения ---------- */
+
+.layout-conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  margin-right: var(--sp-2);
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: default;
+  transition: border-color var(--transition), background var(--transition), color var(--transition);
+}
+
+.layout-conn:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.layout-conn--reconnecting,
+.layout-conn--offline {
+  cursor: pointer;
+}
+
+.layout-conn__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+
+.layout-conn--online {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--success) 35%, var(--border));
+}
+
+.layout-conn--online .layout-conn__dot {
+  background: var(--success);
+}
+
+.layout-conn--reconnecting {
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 40%, var(--border));
+}
+
+.layout-conn--reconnecting .layout-conn__dot {
+  background: var(--warning);
+  animation: topbar-conn-pulse 1.2s ease-in-out infinite;
+}
+
+.layout-conn--offline {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+}
+
+.layout-conn--offline .layout-conn__dot {
+  background: var(--danger);
+}
+
+@keyframes topbar-conn-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+
 .layout-topbar__popover { position: relative; }
 
 .layout-topbar__icon-btn {
@@ -484,6 +562,8 @@
   .layout-profile__text { display: none; }
   .layout-profile__chevron { display: none; }
   .layout-search { max-width: 420px; }
+  .layout-conn__label { display: none; }
+  .layout-conn { padding: 0 8px; }
 }
 
 @media (max-width: 900px) {

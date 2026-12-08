@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, http } from '../../../api/client';
 import {
+  describeApiError,
+  extractFieldErrors,
+  pickFieldError,
+} from '../../../api/errors';
+import {
   Button,
   Checkbox,
   Field,
@@ -20,9 +25,28 @@ interface MaintenanceTypeFormModalProps {
 }
 
 interface FormErrors {
+  code?: string;
   name?: string;
+  description?: string;
   periodicityDays?: string;
   durationHours?: string;
+  requiresStop?: string;
+}
+
+function serverFieldErrors(error: unknown): FormErrors {
+  const details = extractFieldErrors(error instanceof ApiError ? error.details : undefined);
+  const next: FormErrors = {};
+  const take = (field: keyof FormErrors, ...names: string[]) => {
+    const message = pickFieldError(details, ...names);
+    if (message) next[field] = message;
+  };
+  take('code', 'code');
+  take('name', 'name');
+  take('description', 'description');
+  take('periodicityDays', 'periodicityDays', 'periodicity_days', 'periodDays');
+  take('durationHours', 'durationHours', 'duration_hours');
+  take('requiresStop', 'requiresStop', 'requires_stop');
+  return next;
 }
 
 /** Модал создания и редактирования вида ТО. */
@@ -100,7 +124,8 @@ export function MaintenanceTypeFormModal({
       onSaved();
       onClose();
     } catch (error) {
-      const message = error instanceof ApiError ? error.message : 'Не удалось сохранить вид ТО.';
+      const message = describeApiError(error, 'Не удалось сохранить вид ТО.');
+      setErrors((current) => ({ ...current, ...serverFieldErrors(error) }));
       setSubmitError(message);
       toast.error(message);
     } finally {
@@ -132,6 +157,7 @@ export function MaintenanceTypeFormModal({
             label="Код"
             htmlFor="maintenance-type-code"
             hint={isEdit ? undefined : 'Присваивается автоматически'}
+            error={errors.code}
           >
             <Input
               id="maintenance-type-code"
@@ -139,6 +165,7 @@ export function MaintenanceTypeFormModal({
               placeholder="TO-…"
               disabled
               readOnly
+              invalid={Boolean(errors.code)}
             />
           </Field>
           <Field label="Наименование" htmlFor="maintenance-type-name" required error={errors.name}>
@@ -186,13 +213,19 @@ export function MaintenanceTypeFormModal({
             />
           </Field>
 
-          <Field label="Описание" htmlFor="maintenance-type-description" className="ref-form__full">
+          <Field
+            label="Описание"
+            htmlFor="maintenance-type-description"
+            className="ref-form__full"
+            error={errors.description}
+          >
             <Textarea
               id="maintenance-type-description"
               rows={4}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="Какие работы входят в обслуживание"
+              invalid={Boolean(errors.description)}
             />
           </Field>
 

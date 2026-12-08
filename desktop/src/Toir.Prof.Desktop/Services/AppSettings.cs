@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Toir.Prof.Desktop.Models;
 
 namespace Toir.Prof.Desktop.Services;
 
@@ -26,6 +27,7 @@ public sealed class AppSettings
     public string BaseUrl { get; set; } = DefaultBaseUrl;
     public string? LastEmail { get; set; }
     public bool RememberUrl { get; set; } = true;
+    public List<ReportTemplate> ReportTemplates { get; set; } = [];
 
     public string Path => _path;
 
@@ -51,6 +53,7 @@ public sealed class AppSettings
                 ? NormalizeOrDefault(loaded.BaseUrl)
                 : DefaultBaseUrl;
             LastEmail = loaded.LastEmail;
+            ReportTemplates = loaded.ReportTemplates ?? [];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -68,7 +71,8 @@ public sealed class AppSettings
             var payload = new SettingsFile(
                 RememberUrl ? NormalizeOrDefault(BaseUrl) : DefaultBaseUrl,
                 string.IsNullOrWhiteSpace(LastEmail) ? null : LastEmail.Trim(),
-                RememberUrl);
+                RememberUrl,
+                ReportTemplates);
             File.WriteAllText(_path, JsonSerializer.Serialize(payload, Options));
             return true;
         }
@@ -110,5 +114,15 @@ public sealed class AppSettings
         }
     }
 
-    private sealed record SettingsFile(string? BaseUrl, string? LastEmail, bool RememberUrl);
+    public void SaveReportTemplates(IEnumerable<ReportTemplate> templates)
+    {
+        ReportTemplates = templates.ToList();
+        TrySave();
+    }
+
+    private sealed record SettingsFile(
+        string? BaseUrl,
+        string? LastEmail,
+        bool RememberUrl,
+        List<ReportTemplate>? ReportTemplates = null);
 }

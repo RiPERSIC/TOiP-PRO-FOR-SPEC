@@ -49,6 +49,7 @@ public static class WorkOrders
             var w = await c.Db.Insert("work_orders", d);
             if (w.Str("priority") == "critical")
                 await Domain.Notify(c, w, "Критическая заявка " + w.Str("number"));
+            c.Emit("work_order", w.Str("id"), w.Str("status"));
             return await Domain.OrderWire(c, w.Str("id"));
         }, status: 201, idempotent: true);
         api.Map(g, "GET", "/work-orders/{item_id}", Detail);
@@ -71,6 +72,7 @@ public static class WorkOrders
             await Domain.Brigade(c, await Domain.Equipment(c, old.Str("equipment_id")), brigade);
             d["brigade_id"] = brigade;
             await c.Db.Update("work_orders", c.Id, d);
+            c.Emit("work_order", c.Id, "updated");
             return await Domain.OrderWire(c, c.Id);
         });
         api.Map(g, "DELETE", "/work-orders/{item_id}", async c =>
@@ -81,6 +83,7 @@ public static class WorkOrders
             if (w.Str("status") != "created")
                 throw new ApiError(409, "Удаляется только созданная заявка");
             await c.Db.Query("DELETE FROM work_orders WHERE id=$1", c.Id);
+            c.Emit("work_order", c.Id, "deleted");
             return new
             {
                 id = c.Id
@@ -98,13 +101,14 @@ public static class WorkOrders
                 throw new ApiError(409, "Заявка должна быть в работе");
             await c.Db.Update("work_orders", c.Id, new Row { ["status"] = "awaiting_parts" });
             await Domain.Notify(c, w, "Ожидание материалов: " + reason);
+            c.Emit("work_order", c.Id, "awaiting_parts");
             return await Domain.OrderWire(c, c.Id);
         });
         api.Map(g, "POST", "/work-orders/{item_id}/resume", Resume);
         api.Map(g, "POST", "/work-orders/{item_id}/complete", Complete, idempotent: true);
         api.Map(g, "POST", "/work-orders/{item_id}/close", Close);
         api.Map(g, "POST", "/work-orders/{item_id}/cancel", Cancel);
-        api.Map(g, "POST", "/work-orders/{item_id}/materials", async c => { c.Require("admin", "master", "brigade_member"); var w = await Domain.Order(c, c.Id, true); if (w.Str("status") != "in_progress") throw new ApiError(409, "Списание доступно только во время работ"); return Wire.Of(await Usage(c, w, c.Body), "usage"); }, status: 201);
+        api.Map(g, "POST", "/work-orders/{item_id}/materials", async c => { c.Require("admin", "master", "brigade_member"); var w = await Domain.Order(c, c.Id, true); if (w.Str("status") != "in_progress") throw new ApiError(409, "Списание доступно только во время работ"); var usage = await Usage(c, w, c.Body); c.Emit("work_order", c.Id, "in_progress"); return Wire.Of(usage, "usage"); }, status: 201);
         api.Map(g, "GET", "/work-orders/{item_id}/photos", async c =>
         {
             await Domain.Order(c, c.Id);
@@ -127,12 +131,6 @@ public static class WorkOrders
         api.Map(g, "POST", "/work-orders/{item_id}/photos", async c =>
         {
             c.Require("admin", "master", "brigade_member");
-            if (c.User.Str("role") == "brigade_member")
-            {
-                var leader = await c.Db.One("SELECT id FROM brigades WHERE id=$1 AND leader_id=$2 AND active", c.User["brigade_id"], c.User["id"]);
-                if (leader is null)
-                    throw new ApiError(403, "Изменение заявки доступно только бригадиру");
-            }
             var order = await Domain.Order(c, c.Id, true);
             if (!c.Http.Request.HasFormContentType)
                 throw new ApiError(400, "Ожидается multipart/form-data");
@@ -377,6 +375,7 @@ public static class WorkOrders
         if (w["schedule_id"] is string sc)
             await c.Db.Update("schedules", sc, new Row { ["brigade_id"] = id, ["status"] = "assigned" });
         await Domain.Notify(c, w, "Назначена заявка " + w.Str("number"));
+        c.Emit("work_order", c.Id, "assigned");
         return await Domain.OrderWire(c, c.Id);
     }
     private static async Task<object?> Start(Call c)
@@ -397,6 +396,8 @@ public static class WorkOrders
         if (w["schedule_id"] is string sc)
             await c.Db.Update("schedules", sc, new Row { ["status"] = "in_progress" });
         await Domain.Notify(c, w, "Начаты работы по заявке " + w.Str("number"));
+        c.Emit("work_order", c.Id, "in_progress");
+        c.Emit("equipment", e.Str("id"), "in_repair");
         return await Domain.OrderWire(c, c.Id);
     }
     private static async Task<object?> Resume(Call c)
@@ -406,6 +407,7 @@ public static class WorkOrders
         if (w.Str("status") != "awaiting_parts")
             throw new ApiError(409, "Заявка не ожидает материалы");
         await c.Db.Update("work_orders", c.Id, new Row { ["status"] = "in_progress" });
+        c.Emit("work_order", c.Id, "in_progress");
         return await Domain.OrderWire(c, c.Id);
     }
     private static async Task<Row> Usage(Call c, Row w, JsonObject b)
@@ -444,11 +446,12 @@ public static class WorkOrders
             await Usage(c, w, new JsonObject { ["materialId"] = id, ["quantity"] = qty });
         w = (await c.Db.Update("work_orders", c.Id, new Row { ["status"] = "completed", ["actual_end"] = end, ["report"] = report }))!;
         await Domain.Notify(c, w, "Заявка " + w.Str("number") + " выполнена. Требуется приёмка");
+        c.Emit("work_order", c.Id, "completed");
         return await Domain.OrderWire(c, c.Id);
     }
     private static async Task<object?> Close(Call c)
     {
-        c.Require("admin", "master");
+        c.Require("admin", "master", "engineer");
         var w = await Domain.Order(c, c.Id, true);
         if (w.Str("status") != "completed")
             throw new ApiError(409, "Сначала завершите работы");
@@ -462,6 +465,8 @@ public static class WorkOrders
             if (next?["d"] is not null)
                 await c.Db.Query("INSERT INTO schedules(equipment_id,maintenance_type_id,planned_date,brigade_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", w["equipment_id"], mt, next["d"], w["brigade_id"]);
         }
+        c.Emit("work_order", c.Id, "closed");
+        c.Emit("equipment", w.Str("equipment_id"), "active");
         return await Domain.OrderWire(c, c.Id);
     }
     private static async Task<object?> Cancel(Call c)
@@ -477,6 +482,7 @@ public static class WorkOrders
         if (w["schedule_id"] is string sc)
             await c.Db.Update("schedules", sc, new Row { ["status"] = "cancelled", ["cancel_reason"] = reason });
         await Domain.Notify(c, w, "Заявка отменена: " + w.Str("number"));
+        c.Emit("work_order", c.Id, "cancelled");
         return await Domain.OrderWire(c, c.Id);
     }
 }

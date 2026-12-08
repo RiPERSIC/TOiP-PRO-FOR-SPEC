@@ -18,4 +18,16 @@ public partial class EquipmentView : UserControl
             grid.SelectedItem is Equipment item && viewModel.OpenEquipmentCommand.CanExecute(item))
             viewModel.OpenEquipmentCommand.Execute(item);
     }
+
+    private void OnSorting(object? sender, DataGridColumnEventArgs e)
+    {
+        var path = e.Column.SortMemberPath;
+        if (string.IsNullOrWhiteSpace(path) || DataContext is not EquipmentViewModel viewModel)
+            return;
+        if (viewModel.SortCommand.CanExecute(path))
+        {
+            viewModel.SortCommand.Execute(path);
+            e.Handled = true;
+        }
+    }
 }

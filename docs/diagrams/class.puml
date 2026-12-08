@@ -1,0 +1,198 @@
+@startuml
+skinparam defaultFontName "Segoe UI"
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F7F3E8
+skinparam classBorderColor #2F4A63
+skinparam classArrowColor #2F4A63
+hide circle
+
+package "Организация" {
+  class Workshop {
+    +id : UUID
+    +code : string
+    +name : string
+  }
+
+  class User {
+    +id : UUID
+    +email : string
+    +phone : string
+    +passwordHash : string
+    +role : Role
+    +active : bool
+  }
+
+  class Brigade {
+    +id : UUID
+    +code : string
+    +specialization : string
+    +leaderId : UUID
+  }
+
+  enum Role {
+    admin
+    manager
+    engineer
+    master
+    brigade_member
+  }
+}
+
+package "Оборудование и ТО" {
+  class Equipment {
+    +id : UUID
+    +inventoryNumber : string
+    +name : string
+    +model : string
+    +status : EquipmentStatus
+    +commissionedOn : date
+    +decommissionedOn : date
+  }
+
+  class MaintenanceType {
+    +id : UUID
+    +code : string
+    +name : string
+    +periodDays : int
+    +durationHours : decimal
+    +requiresStop : bool
+    +active : bool
+  }
+
+  class MaintenanceNorm {
+    +equipmentId : UUID
+    +maintenanceTypeId : UUID
+    +durationHours : decimal
+  }
+
+  class Schedule {
+    +id : UUID
+    +plannedDate : date
+    +status : ScheduleStatus
+  }
+
+  enum EquipmentStatus {
+    operational
+    in_repair
+    awaiting_parts
+    decommissioned
+  }
+
+  enum ScheduleStatus {
+    planned
+    assigned
+    in_progress
+    completed
+    cancelled
+  }
+}
+
+package "Заявки" {
+  class WorkOrder {
+    +id : UUID
+    +number : string
+    +type : WorkOrderType
+    +priority : Priority
+    +status : WorkOrderStatus
+    +description : text
+    +plannedStart : datetime
+    +plannedEnd : datetime
+    +actualStart : datetime
+    +actualEnd : datetime
+    +report : text
+  }
+
+  class WorkOrderPhoto {
+    +id : UUID
+    +kind : PhotoKind
+    +mimeType : string
+    +sizeBytes : int
+    +data : bytea
+  }
+
+  class Material {
+    +id : UUID
+    +code : string
+    +name : string
+    +unit : string
+    +quantity : decimal
+    +minQuantity : decimal
+    +unitPrice : decimal
+  }
+
+  class MaterialUsage {
+    +id : UUID
+    +quantity : decimal
+    +unitPrice : decimal
+  }
+
+  class Notification {
+    +id : UUID
+    +title : string
+    +body : text
+    +readAt : datetime
+  }
+
+  class AuditLog {
+    +id : UUID
+    +entity : string
+    +action : string
+    +oldValues : jsonb
+    +newValues : jsonb
+    +ipAddress : inet
+    +createdAt : datetime
+  }
+
+  class ExportFile {
+    +id : UUID
+    +tokenHash : string
+    +fileName : string
+    +mimeType : string
+    +expiresAt : datetime
+  }
+
+  enum WorkOrderType {
+    planned
+    current
+    emergency
+  }
+
+  enum Priority {
+    low
+    medium
+    high
+    critical
+  }
+
+  enum WorkOrderStatus {
+    created
+    assigned
+    in_progress
+    awaiting_parts
+    completed
+    closed
+    cancelled
+  }
+}
+
+Workshop "1" -- "0..*" User : работает в
+Workshop "1" -- "0..*" Brigade : содержит
+Workshop "1" -- "0..*" Equipment : закреплено
+User "0..1" -- "0..*" Brigade : руководит
+User "1" -- "0..*" WorkOrder : создаёт
+Brigade "1" -- "0..*" User : включает
+Brigade "1" -- "0..*" WorkOrder : исполняет
+Equipment "1" -- "0..*" Schedule : имеет
+Equipment "1" -- "0..*" WorkOrder : по оборудованию
+MaintenanceType "1" -- "0..*" Schedule : вид ТО
+MaintenanceType "1" -- "0..*" MaintenanceNorm : норматив
+Equipment "1" -- "0..*" MaintenanceNorm : норматив
+Schedule "0..1" -- "0..1" WorkOrder : порождает
+WorkOrder "1" *-- "0..*" WorkOrderPhoto : фото
+WorkOrder "1" *-- "0..*" MaterialUsage : списания
+Material "1" -- "0..*" MaterialUsage : используется
+User "1" -- "0..*" Notification : получает
+User "1" -- "0..*" AuditLog : изменяет
+ExportFile "0..*" -- "0..1" WorkOrder : выгружает
+@enduml

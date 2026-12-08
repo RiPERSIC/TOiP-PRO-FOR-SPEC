@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
                 try {
                     val address=endpoint.text.toString()
                     withContext(Dispatchers.IO) { AppSession.login(applicationContext,address,email,pass) }
+                    CrewSync.schedule(applicationContext)
                     preferences.edit().putString("remembered_login",email.takeIf { remember.isChecked }).apply()
                     password.text.clear(); openRepairs()
                 } catch(cancelled: CancellationException) { throw cancelled }

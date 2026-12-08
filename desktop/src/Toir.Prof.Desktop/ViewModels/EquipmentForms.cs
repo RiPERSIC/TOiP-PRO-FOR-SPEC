@@ -24,7 +24,12 @@ internal static class EquipmentForms
         [
             new() { Key = "name", Label = "Наименование", Required = true, Value = existing?.Name, Placeholder = "Например: Токарный станок" },
             new() { Key = "model", Label = "Модель", Required = true, Value = existing?.Model, Placeholder = "16К20" },
-            new() { Key = "inventoryNumber", Label = "Инвентарный номер", Value = existing?.InventoryNumber, Help = "Пусто — будет создан автоматически" },
+            new()
+            {
+                Key = "inventoryNumber", Label = "Инвентарный номер", Value = existing?.InventoryNumber,
+                IsReadOnly = existing is not null,
+                Help = existing is not null ? "Инвентарный номер нельзя изменить" : "Пусто — будет создан автоматически"
+            },
             new() { Key = "factoryNumber", Label = "Заводской номер", Value = existing?.FactoryNumber },
             new() { Key = "workshopId", Label = "Цех", Kind = FieldKind.Choice, Required = true, Options = workshopOptions, SelectedOption = selectedWorkshop },
             new()

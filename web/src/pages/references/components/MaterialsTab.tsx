@@ -5,10 +5,11 @@ import {
   Checkbox,
   DataTable,
   ErrorState,
+  ImportModal,
   Input,
 } from '../../../components/ui';
 import type { Column } from '../../../components/ui';
-import { IconPencil, IconPlus, IconSearch } from '../../../components/ui/icons';
+import { IconPencil, IconPlus, IconSearch, IconUpload } from '../../../components/ui/icons';
 import { useApiQuery } from '../../../hooks/useApiQuery';
 import type { Material } from '../../../types';
 import { formatMoney, formatNumber } from '../../../utils/format';
@@ -28,6 +29,7 @@ export function MaterialsTab({ canEdit }: MaterialsTabProps) {
   const [search, setSearch] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editing, setEditing] = useState<Material | null>(null);
 
   const allMaterials = useMemo(() => data ?? [], [data]);
@@ -179,9 +181,18 @@ export function MaterialsTab({ canEdit }: MaterialsTabProps) {
           </p>
         </div>
         {canEdit ? (
-          <Button icon={<IconPlus size={16} />} onClick={openCreate}>
-            Добавить материал
-          </Button>
+          <div className="ref-tab-actions">
+            <Button
+              variant="secondary"
+              icon={<IconUpload size={16} />}
+              onClick={() => setImportOpen(true)}
+            >
+              Импорт
+            </Button>
+            <Button icon={<IconPlus size={16} />} onClick={openCreate}>
+              Добавить материал
+            </Button>
+          </div>
         ) : null}
       </div>
 
@@ -228,6 +239,13 @@ export function MaterialsTab({ canEdit }: MaterialsTabProps) {
         item={editing}
         onClose={() => setFormOpen(false)}
         onSaved={handleSaved}
+      />
+
+      <ImportModal
+        open={importOpen}
+        entity="materials"
+        onClose={() => setImportOpen(false)}
+        onImported={refresh}
       />
     </div>
   );

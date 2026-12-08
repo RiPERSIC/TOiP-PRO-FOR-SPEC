@@ -14,6 +14,7 @@ public sealed class FakeDialogService : IDialogService
     public int FormCount { get; private set; }
     public IReadOnlyList<FormField>? LastFields { get; private set; }
     public IReadOnlyDictionary<string, string?>? LastValues { get; private set; }
+    public FormDraftOptions? LastDraft { get; private set; }
     public WorkOrderDetail? LastCompleteDetail { get; private set; }
 
     public Task ShowMessageAsync(string title, string message, string button = "Понятно")
@@ -32,10 +33,12 @@ public sealed class FakeDialogService : IDialogService
         string title,
         IReadOnlyList<FormField> fields,
         Func<IReadOnlyDictionary<string, string?>, Task<string?>> submit,
-        string submitText = "Сохранить")
+        string submitText = "Сохранить",
+        FormDraftOptions? draft = null)
     {
         FormCount++;
         LastFields = fields;
+        LastDraft = draft;
         if (!FormResult)
             return false;
         if (!AutoSubmitForm)

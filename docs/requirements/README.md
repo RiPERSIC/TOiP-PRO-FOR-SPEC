@@ -12,5 +12,5 @@
 Это проектные требования, а не рабочие заметки: не изменяйте исходные
 документы. Сквозной чек-лист фактической реализации по обоим приложениям
 (C# backend, desktop, web, Android) — [IMPLEMENTATION-CHECKLIST.md](IMPLEMENTATION-CHECKLIST.md).
-Отчёт о соответствии реализации требованиям Python backend находится в
-[REQUIREMENTS.md](../../toir-prof-backend/docs/REQUIREMENTS.md).
+Отчёт о соответствии реализации требованиям C# backend находится в
+[REQUIREMENTS.md](../../backend/docs/REQUIREMENTS.md).

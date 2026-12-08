@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ApiError, http } from '../../../api/client';
+import { describeApiError } from '../../../api/errors';
 import {
   Badge,
   Button,
@@ -53,8 +54,7 @@ export function MaintenanceTypesTab({ canEdit }: MaintenanceTypesTabProps) {
       refresh();
       return true;
     } catch (caught) {
-      const message = caught instanceof ApiError ? caught.message : 'Не удалось изменить вид ТО.';
-      toast.error(message);
+      toast.error(describeApiError(caught, 'Не удалось изменить вид ТО.'));
       return false;
     } finally {
       setBusyId(null);

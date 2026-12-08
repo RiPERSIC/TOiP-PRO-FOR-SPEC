@@ -228,7 +228,7 @@ public static class Files
             {
                 var input = new JsonObject();
                 foreach (var (key, value) in b)
-                    if (new[] { "quantity", "minQuantity", "price", "periodicityDays", "durationHours" }.Contains(key))
+                    if (new[] { "quantity", "minQuantity", "price", "periodicityDays", "durationHours", "runningHours" }.Contains(key))
                         input[key] = decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var number) ? JsonValue.Create(number) : JsonValue.Create(value);
                     else
                         input[key] = value;

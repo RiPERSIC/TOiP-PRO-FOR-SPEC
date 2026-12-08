@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Toir.Prof.Desktop.Services;
 using Toir.Prof.Desktop.ViewModels;
@@ -18,6 +19,15 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            DesktopLog.Error("Необработанное исключение", e.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            DesktopLog.Error("Необработанное исключение фоновой задачи", e.Exception);
+            e.SetObserved();
+        };
+        Dispatcher.UIThread.UnhandledException += OnUiException;
+
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             _services = ConfigureServices();
@@ -31,9 +41,13 @@ public partial class App : Application
     {
         var services = new ServiceCollection();
         services.AddSingleton(new AppSettings());
-        services.AddSingleton<SessionService>();
+        services.AddSingleton<TokenStore>();
+        services.AddSingleton<FormDraftStore>();
+        services.AddSingleton<OperationQueue>();
+        services.AddSingleton<ToastService>();
+        services.AddSingleton(sp => new SessionService(sp.GetRequiredService<TokenStore>()));
         services.AddSingleton<INavigationService, NavigationService>();
-        services.AddSingleton<IDialogService, DialogService>();
+        services.AddSingleton<IDialogService>(sp => new DialogService(sp.GetRequiredService<FormDraftStore>()));
         services.AddSingleton<IFilePickerService, FilePickerService>();
         services.AddHttpClient("toir", client => client.Timeout = TimeSpan.FromSeconds(30));
         services.AddSingleton<IApiClient>(sp => new ApiClient(
@@ -65,7 +79,26 @@ public partial class App : Application
         var viewModel = services.GetRequiredService<LoginViewModel>();
         var window = new LoginWindow { DataContext = viewModel };
         viewModel.LoggedIn += () => OnLoggedIn(viewModel, window);
+        window.Opened += OnLoginWindowOpened;
         return window;
+
+        void OnLoginWindowOpened(object? sender, EventArgs e)
+        {
+            window.Opened -= OnLoginWindowOpened;
+            _ = RestoreSessionAsync(viewModel);
+        }
+    }
+
+    private async Task RestoreSessionAsync(LoginViewModel viewModel)
+    {
+        try
+        {
+            await viewModel.TryRestoreAsync();
+        }
+        catch (Exception ex)
+        {
+            DesktopLog.Error("Ошибка автозапуска сохранённой сессии", ex);
+        }
     }
 
     private async void OnLoggedIn(LoginViewModel loginViewModel, LoginWindow loginWindow)
@@ -90,6 +123,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
+            DesktopLog.Error("Не удалось открыть главное окно", ex);
             loginViewModel.ErrorMessage = "Не удалось открыть главное окно: " + ex.Message;
         }
         finally
@@ -117,6 +151,23 @@ public partial class App : Application
         finally
         {
             _switching = false;
+        }
+    }
+
+    private void OnUiException(object? sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        DesktopLog.Error("Необработанное исключение UI", e.Exception);
+        e.Handled = true;
+        try
+        {
+            var dialogs = _services?.GetService<IDialogService>();
+            if (dialogs is not null)
+                _ = dialogs.ShowMessageAsync("Ошибка приложения",
+                    "Произошла непредвиденная ошибка. Подробности записаны в журнал приложения.");
+        }
+        catch (Exception ex)
+        {
+            DesktopLog.Error("Не удалось показать сообщение об ошибке", ex);
         }
     }
 }

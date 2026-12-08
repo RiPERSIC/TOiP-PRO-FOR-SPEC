@@ -1,4 +1,4 @@
-# Документация ТОиР-Проф
+﻿# Документация ТОиР-Проф
 
 Единая точка входа в проектную документацию. Основные инструкции по запуску,
 проверке и развёртыванию находятся в [корневом README](../README.md).
@@ -8,11 +8,36 @@
 | Документ | Назначение |
 |---|---|
 | [Корневой README](../README.md) | запуск, сборка, тесты, диагностика |
+| [Руководство пользователя](USER-GUIDE.md) | все пять ролей, клиенты и сценарии; [DOCX](USER-GUIDE.docx), [PDF](USER-GUIDE.pdf) |
+| [Руководство по развёртыванию](DEPLOYMENT.md) | установка, база, backup, LAN, HTTPS, обновление; [DOCX](DEPLOYMENT.docx), [PDF](DEPLOYMENT.pdf) |
+| [UML-диаграммы](diagrams/) | Use Case, Activity, Class в PNG/SVG/PDF и PlantUML |
+| [Презентация](presentation/) | 15 слайдов: [PPTX](presentation/TOIR-Prof-presentation.pptx), [PDF](presentation/TOIR-Prof-presentation.pdf) |
+| [Скриншоты](screenshots/) | интерфейсы Web и Desktop; команда пересъёмки |
 | [README backend](../backend/README.md) | C# API, роли, бизнес-правила |
 | [README web](../web/README.md) | экранные формы, режимы, печать и экспорт |
 | [README desktop](../desktop/README.md) | Avalonia-десктоп мастера |
 | [README android](../android/README.md) | Android-клиент бригады |
 | [Архив Python-бэкенда](archive/python-backend/) | прежняя FastAPI-реализация и SQL-дампы |
+
+## Готовые артефакты и сборка
+
+| Артефакт | Формат | Как пересобрать |
+|---|---|---|
+| [DEPLOYMENT.docx](DEPLOYMENT.docx) / [DEPLOYMENT.pdf](DEPLOYMENT.pdf) | DOCX, PDF, 10 страниц | `python docs\build_docs.py` |
+| [USER-GUIDE.docx](USER-GUIDE.docx) / [USER-GUIDE.pdf](USER-GUIDE.pdf) | DOCX, PDF, 9 страниц | `python docs\build_docs.py` |
+| [diagrams/*.pdf](diagrams/) | PDF, по одной странице на диаграмму | `python docs\diagrams\export_pdf.py` |
+| [TOIR-Prof-presentation.pptx](presentation/TOIR-Prof-presentation.pptx) / [.pdf](presentation/TOIR-Prof-presentation.pdf) | PPTX, PDF, 15 слайдов | `python docs\presentation\build_deck.py`, затем `python docs\presentation\export_deck.py` |
+| [web-*.png](screenshots/) | PNG 1440×1000 | `python docs\screenshots\capture_web.py` |
+
+Проверка относительных ссылок во всех `.md` вне `docs/archive`:
+
+```powershell
+python scripts\check_md_links.py
+```
+
+Скрипт не проверяет внешние URL и якоря; битые относительные пути печатает с
+файлом и строкой. Для PDF нужны Microsoft Word/PowerPoint (COM), для
+диаграмм — Microsoft Edge; подробности — в README соответствующих каталогов.
 
 ## Требования
 
@@ -27,6 +52,8 @@
 - [Приложение 6. Текстовая версия](requirements/Приложение_6_Описание_предметной_области.txt) —
   извлечённый текст.
 
+Сквозной чек-лист фактической реализации по обоим приложениям —
+[IMPLEMENTATION-CHECKLIST.md](requirements/IMPLEMENTATION-CHECKLIST.md).
 Соответствие реализации требованиям backend описано в
 [REQUIREMENTS.md](../backend/docs/REQUIREMENTS.md).
 
@@ -40,7 +67,7 @@
   машинно-читаемая сводка прошлого прогона.
 
 Актуальные команды проверки и ожидаемые результаты приведены в
-[корневом README](../README.md#проверки). Исторические отчёты могут содержать
+[корневом README](../README.md#тесты). Исторические отчёты могут содержать
 старые числа прошедших тестов.
 
 ## Разработка

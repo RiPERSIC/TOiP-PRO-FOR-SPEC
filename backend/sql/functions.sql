@@ -8,8 +8,24 @@ RETURNS numeric LANGUAGE sql STABLE AS $$
  ), pieces AS (SELECT unnest(r) AS r FROM spans)
  SELECT coalesce(sum(extract(epoch FROM upper(r)-lower(r))/3600),0)::numeric FROM pieces
 $$;
+-- Calendar date for the next maintenance. Days have priority. A period expressed
+-- only in running hours is converted with the average daily usage since the
+-- equipment was put into service; without a positive running-hours reading the
+-- date is unknown (NULL) rather than invented.
 CREATE FUNCTION next_maintenance_date(p_equipment text,p_type text) RETURNS date LANGUAGE sql STABLE AS $$
- SELECT coalesce((SELECT max(w.actual_end::date) FROM work_orders w WHERE w.equipment_id=p_equipment
- AND w.maintenance_type_id=p_type AND w.status IN ('completed','closed')),e.commissioned_on)+m.period_days
- FROM equipment e CROSS JOIN maintenance_types m WHERE e.id=p_equipment AND m.id=p_type
+ SELECT CASE
+  WHEN m.period_days IS NOT NULL THEN x.base + m.period_days
+  WHEN m.period_hours IS NOT NULL AND e.running_hours > 0 THEN
+   CURRENT_DATE + LEAST(36500, ceil(
+    (m.period_hours-mod(e.running_hours,m.period_hours))
+    /(e.running_hours/greatest(1,CURRENT_DATE-e.started_on))
+   )::int)
+  ELSE NULL
+ END
+ FROM equipment e CROSS JOIN maintenance_types m
+ CROSS JOIN LATERAL (
+  SELECT coalesce((SELECT max(w.actual_end::date) FROM work_orders w WHERE w.equipment_id=e.id
+   AND w.maintenance_type_id=m.id AND w.status IN ('completed','closed')),e.commissioned_on) base
+ ) x
+ WHERE e.id=p_equipment AND m.id=p_type
 $$;

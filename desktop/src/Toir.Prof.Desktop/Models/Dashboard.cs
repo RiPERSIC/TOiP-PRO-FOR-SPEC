@@ -14,7 +14,8 @@ public sealed record DashboardKpis(
     double AvgCompletionDays,
     double AvgCompletionTrendDays,
     double ScheduleCompletionPct,
-    int ScheduleMonthPlan);
+    int ScheduleMonthPlan,
+    int OrdersToday = 0);
 
 public sealed record RequestsByWorkshop(string WorkshopId, int Created, int Completed);
 

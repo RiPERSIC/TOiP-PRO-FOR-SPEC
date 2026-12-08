@@ -1,0 +1,42 @@
+@startuml
+skinparam defaultFontName "Segoe UI"
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 30
+skinparam ranksep 40
+hide stereotype
+
+actor "Администратор" as Admin
+actor "Руководитель" as Manager
+actor "Инженер" as Engineer
+
+rectangle "ТОиР-Проф — C# API" {
+  usecase "Администрирование:\nпользователи, цеха,\nбригады, аудит" as UC_ADMIN
+  usecase "Аналитика,\nдашборд и отчёты" as UC_ANALYTICS
+  usecase "Справочники:\nоборудование, виды ТО,\nграфик, материалы" as UC_CATALOG
+  usecase "Заявки: создание,\nназначение, приёмка" as UC_ORDERS
+  usecase "Работы бригады:\nстарт, фото, материалы,\nзавершение" as UC_WORK
+  usecase "Офлайн-очередь\nи уведомления" as UC_OFFLINE
+  usecase "Импорт CSV/XLSX" as UC_IMPORT
+}
+
+actor "Мастер цеха" as Master
+actor "Бригадир" as Leader
+actor "Член бригады" as Member
+
+Admin --> UC_ADMIN
+Manager --> UC_ANALYTICS
+Engineer --> UC_CATALOG
+Engineer --> UC_ORDERS
+Engineer --> UC_IMPORT
+
+Master --> UC_ANALYTICS
+Master --> UC_ORDERS
+Leader --> UC_WORK
+Leader --> UC_OFFLINE
+Member --> UC_ORDERS
+Member --> UC_OFFLINE
+
+UC_WORK ..> UC_ORDERS : <<extend>>
+UC_ORDERS ..> UC_OFFLINE : <<extend>>
+@enduml

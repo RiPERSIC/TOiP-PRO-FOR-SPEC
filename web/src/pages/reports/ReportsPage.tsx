@@ -12,6 +12,7 @@ import {
   useToast,
 } from '../../components/ui';
 import { http, USE_MOCK } from '../../api/client';
+import { describeApiError } from '../../api/errors';
 import type { QueryParams } from '../../api/client';
 import { useAuth } from '../../store/auth';
 import type {
@@ -285,10 +286,10 @@ export default function ReportsPage() {
       toast.success('Отчёт сформирован.');
     } catch (err) {
       if (requestSeq.current !== sequence) return;
-      const message = err instanceof Error ? err.message : 'Не удалось сформировать отчёт.';
+      const message = describeApiError(err, 'Не удалось сформировать отчёт.');
       setError(message);
       setStatus('error');
-      toast.error('Не удалось сформировать отчёт.');
+      toast.error(message);
     }
   };
 
@@ -442,7 +443,7 @@ export default function ReportsPage() {
       const link = unwrap(response, 'временную ссылку');
       setExportLink(link);
     } catch (err) {
-      setExportError(err instanceof Error ? err.message : 'Не удалось сформировать ссылку на файл.');
+      setExportError(describeApiError(err, 'Не удалось сформировать ссылку на файл.'));
     } finally {
       setExportLoading(false);
     }

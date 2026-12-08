@@ -22,6 +22,7 @@ public sealed partial class FormField : ObservableObject
     public string? Placeholder { get; init; }
     public string? Help { get; init; }
     public bool Required { get; init; }
+    public bool IsReadOnly { get; init; }
     public FieldKind Kind { get; init; } = FieldKind.Text;
 
     [ObservableProperty]
@@ -50,6 +51,7 @@ public sealed partial class FormField : ObservableObject
     public bool IsDate => Kind == FieldKind.Date;
     public bool IsChoice => Kind == FieldKind.Choice;
     public bool IsBool => Kind == FieldKind.Bool;
+    public bool IsEditable => !IsReadOnly;
 
     partial void OnSelectedOptionChanged(ChoiceOption? value) => OnPropertyChanged(nameof(EffectiveValue));
 

@@ -10,6 +10,7 @@ public interface IDialogService
         string title,
         IReadOnlyList<FormField> fields,
         Func<IReadOnlyDictionary<string, string?>, Task<string?>> submit,
-        string submitText = "Сохранить");
+        string submitText = "Сохранить",
+        FormDraftOptions? draft = null);
     Task<CompleteInput?> ShowCompleteAsync(WorkOrderDetail detail, IReadOnlyList<Material> materials);
 }

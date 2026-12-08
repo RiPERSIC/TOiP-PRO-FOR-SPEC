@@ -11,6 +11,7 @@ public sealed class FakeApiClient : IApiClient
     public WorkOrderQuery? LastWorkOrderQuery { get; private set; }
     public EquipmentQuery? LastEquipmentQuery { get; private set; }
     public ScheduleQuery? LastScheduleQuery { get; private set; }
+    public List<ScheduleQuery> ScheduleQueries { get; } = [];
     public MaterialQuery? LastMaterialQuery { get; private set; }
     public ExportRequest? LastExportRequest { get; private set; }
     public CompleteInput? LastCompleteInput { get; private set; }
@@ -35,6 +36,7 @@ public sealed class FakeApiClient : IApiClient
     public List<EquipmentDocument> Documents { get; set; } = [];
     public Dashboard DashboardValue { get; set; } = TestData.Dashboard();
     public WorkOrder OrderResult { get; set; } = TestData.Order();
+    public ReportPreview PreviewResult { get; set; } = TestData.ReportPreview();
 
     private Task<T> Result<T>(string name, T value)
     {
@@ -62,7 +64,18 @@ public sealed class FakeApiClient : IApiClient
     public Task<PagedResult<Equipment>> GetEquipmentAsync(EquipmentQuery query, CancellationToken cancellationToken = default)
     {
         LastEquipmentQuery = query;
-        return Result("GetEquipmentAsync", new PagedResult<Equipment>(EquipmentItems, EquipmentItems.Count, query.Page, query.PageSize));
+        IEnumerable<Equipment> items = EquipmentItems;
+        if (!string.IsNullOrWhiteSpace(query.Search))
+            items = items.Where(x => x.Name.Contains(query.Search, StringComparison.OrdinalIgnoreCase) ||
+                                     x.InventoryNumber.Contains(query.Search, StringComparison.OrdinalIgnoreCase) ||
+                                     x.Model.Contains(query.Search, StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrWhiteSpace(query.Status))
+            items = items.Where(x => x.Status == query.Status);
+        if (!string.IsNullOrWhiteSpace(query.Model))
+            items = items.Where(x => x.Model.Contains(query.Model, StringComparison.OrdinalIgnoreCase));
+        var filtered = items.ToList();
+        var page = filtered.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToList();
+        return Result("GetEquipmentAsync", new PagedResult<Equipment>(page, filtered.Count, query.Page, query.PageSize));
     }
 
     public Task<EquipmentDetail> GetEquipmentDetailAsync(string id, CancellationToken cancellationToken = default) =>
@@ -106,6 +119,7 @@ public sealed class FakeApiClient : IApiClient
     public Task<PagedResult<ScheduleEntry>> GetScheduleAsync(ScheduleQuery query, CancellationToken cancellationToken = default)
     {
         LastScheduleQuery = query;
+        ScheduleQueries.Add(query);
         return Result("GetScheduleAsync", new PagedResult<ScheduleEntry>(ScheduleItems, ScheduleItems.Count, query.Page, query.PageSize));
     }
 
@@ -239,4 +253,12 @@ public sealed class FakeApiClient : IApiClient
 
     public Task<byte[]> DownloadExportAsync(string url, CancellationToken cancellationToken = default) =>
         Result("DownloadExportAsync", ExportBytes);
+
+    public ReportPreviewRequest? LastPreviewRequest { get; private set; }
+
+    public Task<ReportPreview> PreviewReportAsync(ReportPreviewRequest request, CancellationToken cancellationToken = default)
+    {
+        LastPreviewRequest = request;
+        return Result("PreviewReportAsync", PreviewResult);
+    }
 }

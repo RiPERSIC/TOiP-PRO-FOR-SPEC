@@ -31,6 +31,9 @@ export type { FieldProps } from './Field';
 export { Input } from './Input';
 export type { InputProps } from './Input';
 
+export { ImportModal } from './ImportModal';
+export type { ImportEntity } from './ImportModal';
+
 export { KpiCard } from './KpiCard';
 export type { KpiCardProps, KpiTone, KpiTrend } from './KpiCard';
 

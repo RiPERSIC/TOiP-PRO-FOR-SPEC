@@ -9,6 +9,7 @@
     </queries>
 
     <application
+        android:name=".ToirApplication"
         android:usesCleartextTraffic="true"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -19,6 +20,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.TOiPAPP">
         <activity android:name=".RepairActivity" android:exported="false"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.photos" android:exported="false"

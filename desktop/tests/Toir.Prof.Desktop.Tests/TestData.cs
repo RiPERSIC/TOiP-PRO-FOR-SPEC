@@ -164,7 +164,7 @@ public static class TestData
 
     public static Dashboard Dashboard()
     {
-        var kpis = new DashboardKpis(15, 2, 5, 1, 10, 80, 12.5, -5, 1.2, -0.3, 75, 8);
+        var kpis = new DashboardKpis(15, 2, 5, 1, 10, 80, 12.5, -5, 1.2, -0.3, 75, 8, OrdersToday: 3);
         return new Dashboard(
             kpis,
             [new EquipmentStatusCount("active", 10), new EquipmentStatusCount("repair", 2)],
@@ -184,6 +184,22 @@ public static class TestData
         [Order()],
         [Schedule()],
         4.5);
+
+    public static ReportPreview ReportPreview() => new(
+        "Отчёт по простоям",
+        [
+            new ReportColumn("equipment", "Оборудование", "string"),
+            new ReportColumn("hours", "Простой, ч", "number")
+        ],
+        [
+            new ReportPreviewRow(new Dictionary<string, string?>
+            {
+                ["equipment"] = "Токарный станок",
+                ["hours"] = "4,2"
+            })
+        ],
+        [new ReportSeriesItem("Токарный станок", 4.2)],
+        [new ReportSummaryItem("Всего часов", "4,2")]);
 
     public static PagedResult<T> Page<T>(IReadOnlyList<T> items) => new(items.ToList(), items.Count, 1, 25);
 }

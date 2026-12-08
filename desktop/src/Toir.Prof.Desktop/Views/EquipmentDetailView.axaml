@@ -15,6 +15,8 @@
         </Border>
       </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+        <Button Classes="primary small" Content="Создать заявку" Command="{Binding CreateOrderCommand}"
+                IsVisible="{Binding CanCreateOrder}" />
         <Button Classes="small" Content="Обновить" Command="{Binding RefreshCommand}" />
         <Button Classes="small" Content="Редактировать" Command="{Binding EditCommand}"
                 IsVisible="{Binding CanManage}" />
@@ -30,109 +32,110 @@
       </WrapPanel>
     </Border>
 
-    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-      <StackPanel Spacing="14">
-
-        <Grid ColumnDefinitions="1.3*,1*" ColumnSpacing="14">
-          <Border Classes="card">
-            <StackPanel Spacing="10">
-              <TextBlock Classes="h2" Text="Паспорт оборудования" />
-              <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="7">
-                <TextBlock Classes="caption" Text="Инвентарный №" />
-                <TextBlock Grid.Column="1" Text="{Binding InventoryNumber}" FontWeight="SemiBold" />
-                <TextBlock Grid.Row="1" Classes="caption" Text="Модель" />
-                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Model}" />
-                <TextBlock Grid.Row="2" Classes="caption" Text="Заводской №" />
-                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding FactoryNumber}" />
-                <TextBlock Grid.Row="3" Classes="caption" Text="Производитель" />
-                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Manufacturer}" />
-                <TextBlock Grid.Row="4" Classes="caption" Text="Цех" />
-                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding WorkshopLabel}" />
-                <TextBlock Grid.Row="5" Classes="caption" Text="Расположение" />
-                <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Location}" />
-                <TextBlock Grid.Row="6" Classes="caption" Text="Ввод в эксплуатацию" />
-                <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding CommissioningDate}" />
-                <TextBlock Grid.Row="7" Classes="caption" Text="Гарантия до" />
-                <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding WarrantyUntil}" />
-              </Grid>
-              <Border Classes="separator" />
-              <Grid ColumnDefinitions="Auto,*">
-                <TextBlock Classes="caption" Text="Паспорт:" />
-                <SelectableTextBlock Grid.Column="1" Text="{Binding PassportUrl}" Margin="8,0,0,0"
-                                     Foreground="{StaticResource AccentBrush}" />
-              </Grid>
-            </StackPanel>
-          </Border>
-
-          <Border Grid.Column="1" Classes="card">
-            <StackPanel Spacing="10">
-              <TextBlock Classes="h2" Text="Обслуживание" />
-              <StackPanel Spacing="3">
-                <TextBlock Classes="caption" Text="Суммарный простой" />
-                <TextBlock Text="{Binding DowntimeLabel}" FontSize="22" FontWeight="SemiBold" />
+    <TabControl Grid.Row="2" SelectedIndex="{Binding SelectedTabIndex}">
+      <TabItem Header="Основная информация">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <Grid ColumnDefinitions="1.3*,1*" ColumnSpacing="14" Margin="0,10,0,0">
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="Паспорт оборудования" />
+                <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="7">
+                  <TextBlock Classes="caption" Text="Инвентарный №" />
+                  <TextBlock Grid.Column="1" Text="{Binding InventoryNumber}" FontWeight="SemiBold" />
+                  <TextBlock Grid.Row="1" Classes="caption" Text="Модель" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Model}" />
+                  <TextBlock Grid.Row="2" Classes="caption" Text="Заводской №" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding FactoryNumber}" />
+                  <TextBlock Grid.Row="3" Classes="caption" Text="Производитель" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Manufacturer}" />
+                  <TextBlock Grid.Row="4" Classes="caption" Text="Цех" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding WorkshopLabel}" />
+                  <TextBlock Grid.Row="5" Classes="caption" Text="Расположение" />
+                  <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Location}" />
+                  <TextBlock Grid.Row="6" Classes="caption" Text="Ввод в эксплуатацию" />
+                  <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding CommissioningDate}" />
+                  <TextBlock Grid.Row="7" Classes="caption" Text="Гарантия до" />
+                  <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding WarrantyUntil}" />
+                </Grid>
+                <Border Classes="separator" />
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Classes="caption" Text="Паспорт:" />
+                  <SelectableTextBlock Grid.Column="1" Text="{Binding PassportUrl}" Margin="8,0,0,0"
+                                       Foreground="{StaticResource AccentBrush}" />
+                </Grid>
               </StackPanel>
-              <StackPanel Spacing="3">
-                <TextBlock Classes="caption" Text="История статусов" />
-                <TextBlock Text="{Binding HistoryLabel}" />
-              </StackPanel>
-              <Border Classes="separator" />
-              <TextBlock Classes="h3" Text="Документы" />
-              <ItemsControl ItemsSource="{Binding Documents}" x:CompileBindings="False">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Button Classes="ghost small" HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left" Margin="0,1"
-                            Command="{Binding $parent[UserControl].DataContext.OpenDocumentCommand}"
-                            CommandParameter="{Binding}" Content="{Binding Title}" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <TextBlock Classes="caption" Text="Документов пока нет" IsVisible="{Binding !HasDocuments}" />
-              <Border Classes="soft" IsVisible="{Binding HasSelectedDocument}">
-                <StackPanel Spacing="6">
-                  <TextBlock Text="{Binding SelectedDocument.Title}" FontWeight="SemiBold" FontSize="13" />
-                  <TextBlock Text="{Binding DocumentBody}" FontSize="12" />
+            </Border>
+
+            <Border Grid.Column="1" Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="Обслуживание" />
+                <StackPanel Spacing="3">
+                  <TextBlock Classes="caption" Text="Суммарный простой" />
+                  <TextBlock Text="{Binding DowntimeLabel}" FontSize="22" FontWeight="SemiBold" />
                 </StackPanel>
-              </Border>
-              <Button Classes="ghost small" Content="Добавить документ" Command="{Binding AddDocumentCommand}"
-                      IsVisible="{Binding CanAddDocument}" />
-            </StackPanel>
-          </Border>
+                <StackPanel Spacing="3">
+                  <TextBlock Classes="caption" Text="История статусов" />
+                  <TextBlock Text="{Binding HistoryLabel}" />
+                </StackPanel>
+                <Border Classes="separator" />
+                <TextBlock Classes="h3" Text="Документы" />
+                <ItemsControl ItemsSource="{Binding Documents}" x:CompileBindings="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Button Classes="ghost small" HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Left" Margin="0,1"
+                              Command="{Binding $parent[UserControl].DataContext.OpenDocumentCommand}"
+                              CommandParameter="{Binding}" Content="{Binding Title}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="caption" Text="Документов пока нет" IsVisible="{Binding !HasDocuments}" />
+                <Border Classes="soft" IsVisible="{Binding HasSelectedDocument}">
+                  <StackPanel Spacing="6">
+                    <TextBlock Text="{Binding SelectedDocument.Title}" FontWeight="SemiBold" FontSize="13" />
+                    <TextBlock Text="{Binding DocumentBody}" FontSize="12" />
+                  </StackPanel>
+                </Border>
+                <Button Classes="ghost small" Content="Добавить документ" Command="{Binding AddDocumentCommand}"
+                        IsVisible="{Binding CanAddDocument}" />
+              </StackPanel>
+            </Border>
+          </Grid>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="История заявок">
+        <Grid RowDefinitions="*,Auto" Margin="0,10,0,0">
+          <DataGrid ItemsSource="{Binding WorkOrders}" AutoGenerateColumns="False" IsReadOnly="True"
+                    MaxHeight="480" x:CompileBindings="False">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Номер" Binding="{Binding Number}" Width="130" />
+              <DataGridTextColumn Header="Статус" Binding="{Binding StatusLabel}" Width="150" />
+              <DataGridTextColumn Header="Тип" Binding="{Binding TypeLabel}" Width="110" />
+              <DataGridTextColumn Header="Приоритет" Binding="{Binding PriorityLabel}" Width="110" />
+              <DataGridTextColumn Header="Бригада" Binding="{Binding BrigadeLabel}" Width="100" />
+              <DataGridTextColumn Header="План" Binding="{Binding PlannedRange}" Width="*" />
+            </DataGrid.Columns>
+          </DataGrid>
+          <TextBlock Grid.Row="1" Classes="caption" Text="Заявок нет" IsVisible="{Binding !HasWorkOrders}" Margin="2,8" />
         </Grid>
+      </TabItem>
 
-        <Border Classes="card">
-          <StackPanel Spacing="10">
-            <TextBlock Classes="h2" Text="Заявки по оборудованию" />
-            <DataGrid ItemsSource="{Binding WorkOrders}" AutoGenerateColumns="False" IsReadOnly="True"
-                      MaxHeight="260" x:CompileBindings="False">
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="Номер" Binding="{Binding Number}" Width="130" />
-                <DataGridTextColumn Header="Статус" Binding="{Binding StatusLabel}" Width="150" />
-                <DataGridTextColumn Header="Тип" Binding="{Binding TypeLabel}" Width="110" />
-                <DataGridTextColumn Header="План" Binding="{Binding PlannedRange}" Width="*" />
-              </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock Classes="caption" Text="Заявок нет" IsVisible="{Binding !HasWorkOrders}" />
-          </StackPanel>
-        </Border>
-
-        <Border Classes="card">
-          <StackPanel Spacing="10">
-            <TextBlock Classes="h2" Text="График ТО" />
-            <DataGrid ItemsSource="{Binding Schedule}" AutoGenerateColumns="False" IsReadOnly="True"
-                      MaxHeight="260" x:CompileBindings="False">
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="Дата" Binding="{Binding PlannedDate, StringFormat='{}{0:dd.MM.yyyy}'}" Width="120" />
-                <DataGridTextColumn Header="Вид ТО" Binding="{Binding MaintenanceTypeName}" Width="*" />
-                <DataGridTextColumn Header="Статус" Binding="{Binding StatusLabel}" Width="140" />
-                <DataGridTextColumn Header="Бригада" Binding="{Binding BrigadeCode}" Width="120" />
-              </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock Classes="caption" Text="Записей графика нет" IsVisible="{Binding !HasSchedule}" />
-          </StackPanel>
-        </Border>
-
-      </StackPanel>
-    </ScrollViewer>
+      <TabItem Header="История ТО">
+        <Grid RowDefinitions="*,Auto" Margin="0,10,0,0">
+          <DataGrid ItemsSource="{Binding Schedule}" AutoGenerateColumns="False" IsReadOnly="True"
+                    MaxHeight="480" x:CompileBindings="False">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Дата" Binding="{Binding PlannedDate, StringFormat='{}{0:dd.MM.yyyy}'}" Width="120" />
+              <DataGridTextColumn Header="Вид ТО" Binding="{Binding MaintenanceTypeName}" Width="*" />
+              <DataGridTextColumn Header="Статус" Binding="{Binding StatusLabel}" Width="140" />
+              <DataGridTextColumn Header="Бригада" Binding="{Binding BrigadeCode}" Width="120" />
+              <DataGridTextColumn Header="Примечание" Binding="{Binding Note}" Width="220" />
+            </DataGrid.Columns>
+          </DataGrid>
+          <TextBlock Grid.Row="1" Classes="caption" Text="Записей графика нет" IsVisible="{Binding !HasSchedule}" Margin="2,8" />
+        </Grid>
+      </TabItem>
+    </TabControl>
   </Grid>
 </UserControl>

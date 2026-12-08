@@ -73,12 +73,12 @@ public static class Analytics
         if (type is not null && type != "all")
             wf.In("w.type", type.Split(','), ["planned", "current", "emergency"]);
         wf.In("w.equipment_id", c.Csv("equipmentId"));
-        var orders = await Bounded(c.Db, "SELECT w.*,e.workshop_id,e.name equipment_name,e.model equipment_model FROM work_orders w JOIN equipment e ON e.id=w.equipment_id WHERE " + wf + " ORDER BY w.id", wf.Args.ToArray());
+        var orders = await Bounded(c.Db, "SELECT w.*,e.workshop_id,e.name equipment_name,e.model equipment_model,b.code brigade_code FROM work_orders w JOIN equipment e ON e.id=w.equipment_id LEFT JOIN brigades b ON b.id=w.brigade_id WHERE " + wf + " ORDER BY w.id", wf.Args.ToArray());
         var sf = new Filter();
         sf.Add("e.id=ANY(?)", (object)ids);
         if (c.User.Str("role") == "brigade_member")
             sf.Add("sc.brigade_id=?", c.User["brigade_id"]);
-        var schedule = await Bounded(c.Db, "SELECT sc.*,e.workshop_id,mt.period_days FROM schedules sc JOIN equipment e ON e.id=sc.equipment_id JOIN maintenance_types mt ON mt.id=sc.maintenance_type_id WHERE " + sf + " ORDER BY sc.planned_date,sc.id", sf.Args.ToArray());
+        var schedule = await Bounded(c.Db, "SELECT sc.*,e.workshop_id,e.name equipment_name,e.inventory_number equipment_inventory_number,mt.period_days,mt.name maintenance_type_name,mt.code maintenance_type_code,br.code brigade_code FROM schedules sc JOIN equipment e ON e.id=sc.equipment_id JOIN maintenance_types mt ON mt.id=sc.maintenance_type_id LEFT JOIN brigades br ON br.id=sc.brigade_id WHERE " + sf + " ORDER BY sc.planned_date,sc.id", sf.Args.ToArray());
         return new(eq, orders, schedule);
     }
     public static bool Inside(DateTime? t, DateTime a, DateTime b) => t >= a && t < b;
@@ -189,6 +189,7 @@ public static class Analytics
             equipmentTotal = d.Equipment.Count,
             equipmentInRepair = d.Equipment.Count(x => x.Str("status") == "in_repair"),
             activeWorkOrders = d.Orders.Count(x => Active.Contains(x.Str("status"))),
+            ordersToday = d.Orders.Count(x => Active.Contains(x.Str("status")) && Day(x, "planned_start") == today),
             overdueWorkOrders = d.Orders.Count(x => Active.Contains(x.Str("status")) && x.Time("planned_end") < current),
             completedThisMonth = done.Length,
             completionRatePct = Math.Min(100, Pct(done.Length, created.Length)),
@@ -208,7 +209,8 @@ public static class Analytics
             dynamics30d = Enumerable.Range(0, 30).Select(i => today.AddDays(i - 29)).Select(day => new { date = day, created = d.Orders.Count(x => Day(x, "created_at") == day), completed = d.Orders.Count(x => x.Time("actual_end") is not null && Day(x, "actual_end") == day) }),
             downtimeTop = hours.Where(x => x.Value > 0).OrderByDescending(x => x.Value).Take(5).Select(x => new { equipmentId = x.Key, label = d.Equipment.First(e => e.Str("id") == x.Key).Str("name"), hours = Math.Round(x.Value, 3) }),
             violations = Violations(d),
-            recentWorkOrders = d.Orders.OrderByDescending(x => x.Time("created_at")).Take(10).Select(x => Wire.Of(x, "order"))
+            recentWorkOrders = d.Orders.Where(x => Active.Contains(x.Str("status")))
+                .OrderByDescending(x => x.Time("created_at")).Take(10).Select(x => Wire.Of(x, "order"))
         };
     }
     public static async Task<object?> Downtime(Call c)

@@ -8,7 +8,7 @@ CREATE TABLE brigades (
 );
 CREATE TABLE users (
  id text PRIMARY KEY DEFAULT gen_random_uuid()::text, email text UNIQUE NOT NULL CHECK(email=lower(email)),
- phone text UNIQUE, full_name text NOT NULL, position text NOT NULL DEFAULT '', password_hash text NOT NULL,
+ phone text UNIQUE, full_name text NOT NULL, position text, password_hash text NOT NULL,
  role text NOT NULL REFERENCES roles(code), workshop_id text REFERENCES workshops ON DELETE RESTRICT,
  brigade_id text REFERENCES brigades ON DELETE RESTRICT, active boolean NOT NULL DEFAULT true,
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -20,6 +20,7 @@ CREATE TABLE equipment (
  name text NOT NULL, model text NOT NULL DEFAULT '', serial_number text,
  workshop_id text NOT NULL REFERENCES workshops ON DELETE RESTRICT,
  status text NOT NULL DEFAULT 'active' CHECK(status IN ('active','in_repair','idle','decommissioned')),
+ running_hours numeric(14,2) NOT NULL DEFAULT 0 CONSTRAINT equipment_running_hours_check CHECK(running_hours>=0),
  commissioned_on date NOT NULL, started_on date NOT NULL, decommissioned_on date,
  manufacturer text, warranty_until date, passport_url text, location text,
  created_by text REFERENCES users ON DELETE RESTRICT, updated_by text REFERENCES users ON DELETE RESTRICT,
@@ -30,6 +31,7 @@ CREATE TABLE equipment (
 CREATE TABLE maintenance_types (
  id text PRIMARY KEY DEFAULT gen_random_uuid()::text, code text UNIQUE NOT NULL, name text NOT NULL,
  description text NOT NULL DEFAULT '', period_days integer CHECK(period_days > 0),
+ period_hours numeric(12,2) CONSTRAINT maintenance_types_period_hours_check CHECK(period_hours > 0),
  duration_hours numeric(12,2) NOT NULL CHECK(duration_hours > 0), requires_stop boolean NOT NULL DEFAULT true,
  active boolean NOT NULL DEFAULT true
 );

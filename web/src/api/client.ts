@@ -48,7 +48,7 @@ function buildQueryString(query?: QueryParams): string {
 }
 
 /** Retry-After приходит в секундах либо HTTP-датой. */
-function parseRetryAfter(value: string | null): number | undefined {
+export function parseRetryAfter(value: string | null): number | undefined {
   if (!value) return undefined;
   const seconds = Number(value);
   if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds);
@@ -77,7 +77,7 @@ interface RefreshResponse {
 
 let refreshPromise: Promise<boolean> | null = null;
 
-async function refreshSession(): Promise<boolean> {
+export async function refreshSession(): Promise<boolean> {
   if (refreshPromise) return refreshPromise;
   refreshPromise = (async () => {
     const refreshToken = getRefreshToken();
@@ -120,16 +120,17 @@ function canRefresh(path: string): boolean {
 export async function api<T>(
   method: string,
   path: string,
-  opts: { query?: QueryParams; body?: unknown } = {},
+  opts: { query?: QueryParams; body?: unknown; formData?: FormData } = {},
 ): Promise<ApiResponse<T>> {
   if (USE_MOCK) {
     // Динамический импорт: mock-бэкенд попадает в отдельный чанк
     const { mockDispatch } = await import('./mock');
-    const result = await mockDispatch<T>(method, path, opts.query ?? {}, opts.body);
+    const payload = opts.formData ?? opts.body;
+    const result = await mockDispatch<T>(method, path, opts.query ?? {}, payload);
     if (result.success || result.error_code !== 'UNAUTHORIZED' || !canRefresh(path)) return result;
     const refreshed = await refreshSession();
     if (!refreshed) return result;
-    return mockDispatch<T>(method, path, opts.query ?? {}, opts.body);
+    return mockDispatch<T>(method, path, opts.query ?? {}, payload);
   }
 
   const url = API_BASE + path + buildQueryString(opts.query);
@@ -137,14 +138,20 @@ export async function api<T>(
   const send = async (): Promise<Response> => {
     // Content-Type только при наличии тела: ASP.NET Core отвергает пустой
     // JSON-body (400 «Некорректный JSON») на GET и bodyless POST/DELETE.
+    // Для multipart Content-Type с boundary выставляет сам браузер.
     const headers: Record<string, string> = {};
-    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    const isForm = opts.formData !== undefined;
+    if (!isForm && opts.body !== undefined) headers['Content-Type'] = 'application/json';
     const token = getToken();
     if (token) headers['Authorization'] = 'Bearer ' + token;
     return fetch(url, {
       method,
       headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      body: isForm
+        ? opts.formData
+        : opts.body !== undefined
+          ? JSON.stringify(opts.body)
+          : undefined,
     });
   };
 
@@ -199,4 +206,6 @@ export const http = {
   post: <T>(path: string, body?: unknown, query?: QueryParams) => api<T>('POST', path, { body, query }),
   put: <T>(path: string, body?: unknown) => api<T>('PUT', path, { body }),
   del: <T>(path: string) => api<T>('DELETE', path),
+  /** multipart/form-data: импорт CSV/XLSX. */
+  upload: <T>(path: string, formData: FormData) => api<T>('POST', path, { formData }),
 };

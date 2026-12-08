@@ -10,6 +10,11 @@ import {
   useToast,
 } from '../../../components/ui';
 import { ApiError, http } from '../../../api/client';
+import {
+  describeApiError,
+  extractFieldErrors,
+  pickFieldError,
+} from '../../../api/errors';
 import { formatDate } from '../../../utils/format';
 import type { Equipment, MaintenanceScheduleEntry, MaintenanceType } from '../../../types';
 import { EquipmentPicker } from './EquipmentPicker';
@@ -31,6 +36,23 @@ interface FormErrors {
   equipmentId?: string;
   maintenanceTypeId?: string;
   plannedDate?: string;
+  brigadeId?: string;
+  note?: string;
+}
+
+function serverFieldErrors(error: unknown): FormErrors {
+  const details = extractFieldErrors(error instanceof ApiError ? error.details : undefined);
+  const next: FormErrors = {};
+  const take = (field: keyof FormErrors, ...names: string[]) => {
+    const message = pickFieldError(details, ...names);
+    if (message) next[field] = message;
+  };
+  take('equipmentId', 'equipmentId', 'equipment_id', 'equipment');
+  take('maintenanceTypeId', 'maintenanceTypeId', 'maintenance_type_id', 'maintenanceType');
+  take('plannedDate', 'plannedDate', 'planned_date');
+  take('brigadeId', 'brigadeId', 'brigade_id', 'brigade');
+  take('note', 'note');
+  return next;
 }
 
 export function ScheduleFormModal({
@@ -112,7 +134,8 @@ export function ScheduleFormModal({
       onSaved();
       onClose();
     } catch (error) {
-      const message = error instanceof ApiError ? error.message : 'Не удалось сохранить запись.';
+      const message = describeApiError(error, 'Не удалось сохранить запись.');
+      setErrors((current) => ({ ...current, ...serverFieldErrors(error) }));
       setSubmitError(message);
       toast.error(message);
     } finally {
@@ -197,24 +220,37 @@ export function ScheduleFormModal({
           </Field>
         </div>
 
-        <Field label="Бригада" hint="Необязательно" htmlFor="schedule-brigade">
+        <Field
+          label="Бригада"
+          hint="Необязательно"
+          htmlFor="schedule-brigade"
+          error={errors.brigadeId}
+        >
           <Select
             id="schedule-brigade"
             value={brigadeId}
-            onChange={setBrigadeId}
+            onChange={(value) => {
+              setBrigadeId(value);
+              setErrors((current) => ({ ...current, brigadeId: undefined }));
+            }}
             options={brigadeOptions}
             placeholder="Без бригады"
+            invalid={Boolean(errors.brigadeId)}
           />
         </Field>
 
-        <Field label="Примечание" htmlFor="schedule-note">
+        <Field label="Примечание" htmlFor="schedule-note" error={errors.note}>
           <Textarea
             id="schedule-note"
             rows={3}
             value={note}
-            onChange={(event) => setNote(event.target.value)}
+            onChange={(event) => {
+              setNote(event.target.value);
+              setErrors((current) => ({ ...current, note: undefined }));
+            }}
             maxLength={500}
             placeholder="Комментарий к записи графика"
+            invalid={Boolean(errors.note)}
           />
         </Field>
       </form>

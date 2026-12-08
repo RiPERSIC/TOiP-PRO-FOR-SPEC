@@ -160,6 +160,48 @@ describe('api client · реальный транспорт', () => {
     expect(headersSeen.at(-1)?.['Content-Type']).toBe('application/json');
   });
 
+  it('upload отправляет multipart FormData и сохраняет построчные ошибки импорта', async () => {
+    const form = new FormData();
+    form.append('file', new File(['code,name\nM-1,Масло'], 'materials.csv', { type: 'text/csv' }));
+    const bodies: unknown[] = [];
+    const headersSeen: Array<Record<string, string>> = [];
+    const details = [{ row: 2, message: 'Дубликат кода материала' }];
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        bodies.push(init?.body);
+        headersSeen.push((init?.headers ?? {}) as Record<string, string>);
+        return fakeResponse(
+          {
+            success: false,
+            data: null,
+            message: 'Импорт отменён целиком: исправьте строки',
+            error_code: 'VALIDATION_ERROR',
+            details,
+          },
+          { status: 400 },
+        );
+      }),
+    );
+
+    const token = await import('./token');
+    token.setTokens('access-1', 'refresh-1');
+    const { http, ApiError } = await import('./client');
+    const caught = await http
+      .upload('/import/materials', form)
+      .catch((error: unknown) => error);
+
+    expect(bodies[0]).toBe(form);
+    expect(headersSeen[0]['Content-Type']).toBeUndefined();
+    expect(headersSeen[0]['Authorization']).toBe('Bearer access-1');
+    expect(caught).toBeInstanceOf(ApiError);
+    const error = caught as InstanceType<typeof ApiError>;
+    expect(error.status).toBe(400);
+    expect(error.message).toBe('Импорт отменён целиком: исправьте строки');
+    expect(error.details).toEqual(details);
+  });
+
   it('при отказе refresh очищает access и refresh токены', async () => {
     vi.stubGlobal(
       'fetch',

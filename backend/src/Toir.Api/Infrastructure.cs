@@ -10,7 +10,7 @@ using NpgsqlTypes;
 namespace Toir.Api;
 
 public sealed record AppSettings(string ConnectionString, string JwtSecret, string Root, string[] CorsOrigins,
-    int RateLimit = 100, int LoginRateLimit = 10)
+    int RateLimit = 100, int LoginRateLimit = 10, bool RequireHttps = false)
 {
     public static AppSettings Load(string root)
     {
@@ -43,7 +43,8 @@ public sealed record AppSettings(string ConnectionString, string JwtSecret, stri
         return new(builder.ConnectionString, secret, root,
             (Environment.GetEnvironmentVariable("CORS_ORIGINS") ?? "http://localhost:5173,http://localhost:3000").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
             int.TryParse(Environment.GetEnvironmentVariable("RATE_LIMIT"), out var r) ? r : 100,
-            int.TryParse(Environment.GetEnvironmentVariable("LOGIN_RATE_LIMIT"), out var l) ? l : 10);
+            int.TryParse(Environment.GetEnvironmentVariable("LOGIN_RATE_LIMIT"), out var l) ? l : 10,
+            (Environment.GetEnvironmentVariable("REQUIRE_HTTPS") ?? "false").Trim().ToLowerInvariant() is "1" or "true" or "yes" or "on");
     }
 }
 
@@ -204,6 +205,8 @@ public static class Wire
             if (key == "status")
                 value = State(row.Str(key), entity);
             if (key == "period_days" && value is null)
+                value = 0;
+            if (key == "period_hours" && value is null)
                 value = 0;
             result[name] = value;
         }

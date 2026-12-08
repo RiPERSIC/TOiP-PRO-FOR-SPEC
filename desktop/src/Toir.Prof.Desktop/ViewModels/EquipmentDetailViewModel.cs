@@ -6,13 +6,14 @@ using Toir.Prof.Desktop.Services;
 
 namespace Toir.Prof.Desktop.ViewModels;
 
-public sealed partial class EquipmentDetailViewModel : PageViewModel, IParameterizedPage
+public sealed partial class EquipmentDetailViewModel : PageViewModel, IParameterizedPage, ITabbedPage
 {
     private readonly IApiClient _api;
     private readonly IDialogService _dialogs;
     private readonly IFilePickerService _files;
     private readonly INavigationService _navigation;
     private readonly SessionService _session;
+    private string? _tab;
 
     public EquipmentDetailViewModel(
         IApiClient api,
@@ -31,6 +32,24 @@ public sealed partial class EquipmentDetailViewModel : PageViewModel, IParameter
     public override string Title => Detail is null ? "Оборудование" : Detail.Equipment.Name;
 
     public string? Parameter { get; set; }
+
+    public string? Tab
+    {
+        get => _tab;
+        set
+        {
+            _tab = value;
+            SelectedTabIndex = value switch
+            {
+                "orders" => 1,
+                "schedule" => 2,
+                _ => 0
+            };
+        }
+    }
+
+    [ObservableProperty]
+    private int selectedTabIndex;
 
     [ObservableProperty]
     private EquipmentDetail? detail;
@@ -75,6 +94,7 @@ public sealed partial class EquipmentDetailViewModel : PageViewModel, IParameter
 
     public bool CanManage => _session.User?.Role is "admin" or "engineer";
     public bool CanAddDocument => _session.User?.Role is "admin" or "engineer" or "master";
+    public bool CanCreateOrder => Detail is not null && _session.User?.CanCreateOrders == true;
 
     public override async Task LoadAsync(CancellationToken cancellationToken = default)
     {
@@ -115,6 +135,7 @@ public sealed partial class EquipmentDetailViewModel : PageViewModel, IParameter
         HasSchedule = Schedule.Count > 0;
         await LoadDocumentsAsync(cancellationToken);
         OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(CanCreateOrder));
     }
 
     private async Task LoadDocumentsAsync(CancellationToken cancellationToken = default)
@@ -179,10 +200,77 @@ public sealed partial class EquipmentDetailViewModel : PageViewModel, IParameter
             {
                 await _api.UpdateEquipmentAsync(Detail.Equipment.Id, EquipmentForms.ToInput(values));
                 return null;
-            }, "Сохранить");
+            }, "Сохранить", new FormDraftOptions($"equipment-{Detail.Equipment.Id}", Detail.Equipment.Title));
         if (ok)
             await ReloadAsync("Оборудование сохранено");
     }
+
+    [RelayCommand]
+    private async Task CreateOrderAsync()
+    {
+        if (!CanCreateOrder || Detail is null)
+            return;
+
+        string? createdId = null;
+        var equipment = Detail.Equipment;
+        var fields = new List<FormField>
+        {
+            new()
+            {
+                Key = "equipment", Label = "Оборудование", IsReadOnly = true,
+                Value = $"{equipment.Name} · {equipment.InventoryNumber}"
+            },
+            new()
+            {
+                Key = "type", Label = "Тип заявки", Kind = FieldKind.Choice, Required = true,
+                Options = [new("planned", "Плановая"), new("current", "Текущая"), new("emergency", "Аварийная")],
+                SelectedOption = new("planned", "Плановая")
+            },
+            new()
+            {
+                Key = "priority", Label = "Приоритет", Kind = FieldKind.Choice, Required = true,
+                Options = [new("low", "Низкий"), new("medium", "Средний"), new("high", "Высокий"), new("critical", "Критический")],
+                SelectedOption = new("medium", "Средний")
+            },
+            new() { Key = "description", Label = "Описание", Kind = FieldKind.Multiline, Required = true },
+            new() { Key = "reason", Label = "Причина", Kind = FieldKind.Multiline, Help = "Обязательна для аварийной заявки" }
+        };
+
+        var ok = await _dialogs.ShowFormAsync("Новая заявка",
+            fields,
+            async values =>
+            {
+                var type = FormValues.Required(values, "type", "Тип заявки");
+                var reason = FormValues.Text(values, "reason");
+                if (type == "emergency" && string.IsNullOrWhiteSpace(reason))
+                    throw new FormatException("Для аварийной заявки укажите причину");
+                var order = await _api.CreateWorkOrderAsync(new WorkOrderInput
+                {
+                    EquipmentId = equipment.Id,
+                    Type = type,
+                    Priority = FormValues.Required(values, "priority", "Приоритет"),
+                    Description = FormValues.Required(values, "description", "Описание"),
+                    Reason = reason
+                });
+                createdId = order.Id;
+                return null;
+            }, "Создать заявку", new FormDraftOptions($"work-order-equipment-{equipment.Id}", "Новая заявка"));
+
+        if (ok && createdId is not null)
+        {
+            StatusMessage = "Заявка создана";
+            _navigation.Navigate("work-order", createdId);
+        }
+    }
+
+    [RelayCommand]
+    private void ShowMainTab() => SelectedTabIndex = 0;
+
+    [RelayCommand]
+    private void ShowOrdersTab() => SelectedTabIndex = 1;
+
+    [RelayCommand]
+    private void ShowHistoryTab() => SelectedTabIndex = 2;
 
     [RelayCommand]
     private async Task AddDocumentAsync()

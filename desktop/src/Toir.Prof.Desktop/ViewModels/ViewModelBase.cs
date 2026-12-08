@@ -37,6 +37,19 @@ public interface IParameterizedPage
     string? Parameter { get; set; }
 }
 
+public interface ITabbedPage
+{
+    string? Tab { get; set; }
+}
+
+/// <summary>Страница с периодическим обновлением (дашборд, график ТО).</summary>
+public interface IAutoRefreshPage
+{
+    TimeSpan RefreshInterval { get; }
+
+    Task AutoRefreshAsync(CancellationToken cancellationToken = default);
+}
+
 public abstract class PageViewModel : ViewModelBase
 {
     public abstract string Title { get; }

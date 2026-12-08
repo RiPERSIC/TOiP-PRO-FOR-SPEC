@@ -38,7 +38,9 @@ public static class Domain
         if (c.User.Str("role") == "master")
             f.Add(alias + ".workshop_id=?", c.User["workshop_id"]);
         if (c.User.Str("role") == "brigade_member")
-            f.Add("EXISTS(SELECT 1 FROM work_orders sw WHERE sw.equipment_id=" + alias + ".id AND sw.brigade_id=?)", c.User["brigade_id"]);
+            f.Add("(EXISTS(SELECT 1 FROM work_orders sw WHERE sw.equipment_id=" + alias + ".id AND sw.brigade_id=?)" +
+                " OR EXISTS(SELECT 1 FROM schedules ss WHERE ss.equipment_id=" + alias + ".id AND ss.brigade_id=? AND ss.status<>'cancelled'))",
+                c.User["brigade_id"], c.User["brigade_id"]);
     }
     public static void OrderScope(Call c, Filter f, string alias = "w")
     {
@@ -114,6 +116,9 @@ public static class Domain
     {
         var users = await c.Db.Query("SELECT id FROM users WHERE active AND (id=$1 OR (brigade_id=$2 AND role='brigade_member') OR (role='master' AND workshop_id=(SELECT workshop_id FROM equipment WHERE id=$3)))", w["created_by"], w["brigade_id"], w["equipment_id"]);
         foreach (var u in users)
-            await c.Db.Insert("notifications", new Row { ["user_id"] = u["id"], ["message"] = text, ["entity_id"] = w["id"] });
+        {
+            var notification = await c.Db.Insert("notifications", new Row { ["user_id"] = u["id"], ["message"] = text, ["entity_id"] = w["id"] });
+            c.Emit("notification", notification.Str("id"), "created");
+        }
     }
 }

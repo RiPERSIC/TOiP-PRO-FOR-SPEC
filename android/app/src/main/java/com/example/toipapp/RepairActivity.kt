@@ -1,9 +1,6 @@
 package com.example.toipapp
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
@@ -12,6 +9,7 @@ import android.graphics.Typeface
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -27,7 +25,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -64,6 +61,10 @@ class RepairActivity : AppCompatActivity() {
     private var savingPhoto = false
     private var recoveryDialogShowing = false
     private val session get() = AppSession.current
+
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) toast("Уведомления отключены. Включите их в настройках приложения.")
+    }
 
     private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
         val path = pendingPhotoPath
@@ -117,7 +118,47 @@ class RepairActivity : AppCompatActivity() {
                 } else finish()
             }
         })
+        maybeRequestNotifications()
         render()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val orderId = intent.getStringExtra("order_id") ?: return
+        selectedId = orderId
+        queueVisible = false
+        render()
+    }
+
+    /** Android 13+ requires an explicit permission; ask once and keep a manual entry point. */
+    private fun maybeRequestNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || NotificationCenter.enabled(this)) return
+        val prefs = getSharedPreferences("notification_prefs", MODE_PRIVATE)
+        if (prefs.getBoolean("asked", false)) return
+        prefs.edit().putBoolean("asked", true).apply()
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private fun requestNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            if (shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                openNotificationSettings()
+            }
+        } else {
+            openNotificationSettings()
+        }
+    }
+
+    private fun openNotificationSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        } catch (_: Exception) {
+            toast("Откройте настройки приложения и включите уведомления")
+        }
     }
 
     override fun onPostResume() {
@@ -206,6 +247,7 @@ class RepairActivity : AppCompatActivity() {
         text(if (user.role == CrewRole.FOREMAN) "Бригадир" else "Участник бригады")
         button("Выйти") {
             AppSession.logout(applicationContext)
+            CrewSync.cancel(applicationContext)
             getSharedPreferences("report_drafts", MODE_PRIVATE).edit().clear().apply()
             NotificationManagerCompat.from(this).cancelAll()
             selectedId = null; queueVisible = false
@@ -222,9 +264,11 @@ class RepairActivity : AppCompatActivity() {
                 val data = withContext(Dispatchers.IO) {
                     ApiRepairRepository(applicationContext).use { repo ->
                         val accessible = orderId?.let { repo.order(user, it) }
-                        ScreenData(repo.orders(user), accessible,
+                        val loaded = ScreenData(repo.orders(user), accessible,
                             accessible?.let { repo.photos(user, it.id) }.orEmpty(),
                             accessible?.let { repo.materials(user, it.id) }.orEmpty(), repo.operations(user))
+                        NotificationCenter.observe(applicationContext, user, loaded.orders)
+                        loaded
                     }
                 }
                 content.removeView(loading)
@@ -250,6 +294,10 @@ class RepairActivity : AppCompatActivity() {
     private fun orders(orders: List<RepairOrder>, operations: List<RepairOperation>) {
         heading("Заявки моей бригады")
         button("Уведомления") { serverNotifications() }
+        if (!NotificationCenter.enabled(this)) {
+            text("Уведомления отключены. Включите их, чтобы получать сообщения о новых заявках и изменениях статусов.")
+            button("Разрешить уведомления") { requestNotifications() }
+        }
         val waiting = operations.count { it.state != QueueState.SYNCED }
         button("Очередь изменений ($waiting)") { queueVisible = true; render() }
         if (orders.isEmpty()) {
@@ -280,43 +328,44 @@ class RepairActivity : AppCompatActivity() {
         text("Начало: ${order.startedAt?.let(::date) ?: "ещё не зафиксировано"}")
         text("Завершение: ${order.completedAt?.let(::date) ?: "ещё не зафиксировано"}")
         if (order.report.isNotBlank()) text("Отчёт: ${order.report}")
-        if (user.role == CrewRole.FOREMAN) {
-            if (order.status == OrderStatus.ASSIGNED) button("Начать работу") {
-                mutate { repo, current -> repo.start(current, order.id) }
-            }
-            if (order.status == OrderStatus.IN_PROGRESS) button("Завершить с отчётом") { reportDialog(order) }
-        } else text("Начало, завершение и добавление фото доступны бригадиру.")
+        text("Начало, завершение, списание материалов и фото доступны всем участникам назначенной бригады.")
+        if (order.status == OrderStatus.ASSIGNED) button("Начать работу") {
+            mutate { repo, current -> repo.start(current, order.id) }
+        }
+        if (order.status == OrderStatus.IN_PROGRESS) {
+            button("Завершить с отчётом") { openReport(order) }
+            button("Ожидает материалов") { awaitPartsDialog(order) }
+        }
+        if (order.status == OrderStatus.AWAITING_PARTS) button("Возобновить работу") {
+            mutate { repo, current -> repo.resume(current, order.id) }
+        }
         if (order.status == OrderStatus.COMPLETED) text("Работа выполнена. Проверка и закрытие заявки — у мастера цеха.")
 
         heading("Фото до и после ремонта")
-        if (user.role == CrewRole.FOREMAN) {
-            if (order.status in setOf(OrderStatus.ASSIGNED, OrderStatus.IN_PROGRESS)) button("Снять дефект до ремонта") { takePhoto(order, PhotoKind.BEFORE) }
-            if (order.status in setOf(OrderStatus.IN_PROGRESS, OrderStatus.COMPLETED)) button("Снять результат после ремонта") { takePhoto(order, PhotoKind.AFTER) }
-        }
+        if (order.status in setOf(OrderStatus.ASSIGNED, OrderStatus.IN_PROGRESS)) button("Снять дефект до ремонта") { takePhoto(order, PhotoKind.BEFORE) }
+        if (order.status in setOf(OrderStatus.IN_PROGRESS, OrderStatus.COMPLETED)) button("Снять результат после ремонта") { takePhoto(order, PhotoKind.AFTER) }
         if (data.photos.isEmpty()) text("Прикреплённых фотографий пока нет.")
         data.photos.forEach { photo ->
             button("${if (photo.kind == PhotoKind.BEFORE) "До ремонта" else "После ремонта"} · ${date(photo.createdAt)}") { showPhoto(photo) }
         }
 
         heading("Материалы оборудования")
-        text("Сохранённые материалы доступны без сети.")
+        text("Сохранённые материалы доступны без сети. Остатки склада списываются при завершении работ.")
         data.materials.forEach { material -> button(material.title) { showMaterial(material) } }
         if (data.materials.isEmpty()) text("Сохранённых материалов в кеше нет.")
 
         button("Уведомления бригады") { serverNotifications() }
         button("Очередь изменений") { selectedId = null; queueVisible = true; render() }
-        if (restoreReport && order.status == OrderStatus.IN_PROGRESS && user.role == CrewRole.FOREMAN) {
+        if (restoreReport && order.status == OrderStatus.IN_PROGRESS) {
             restoreReport = false
-            reportDialog(order)
+            openReport(order)
         }
     }
 
     private fun queue(operations: List<RepairOperation>, user: CrewSession, orders: List<RepairOrder>) {
         heading("Локальная очередь")
-        text("Изменения и вложения сохраняются на устройстве.")
-        if (user.role == CrewRole.FOREMAN) {
-            button("Синхронизировать изменения") { mutate { repo, current -> repo.sync(current) } }
-        }
+        text("Изменения и вложения сохраняются на устройстве и отправляются при синхронизации.")
+        button("Синхронизировать изменения") { mutate { repo, current -> repo.sync(current) } }
         if (operations.isEmpty()) text("Очередь пуста. Изменения и вложения появятся здесь после сохранения.")
         operations.forEach { op ->
             card {
@@ -328,33 +377,167 @@ class RepairActivity : AppCompatActivity() {
                     QueueState.SYNCED -> "Отправлено на сервер"
                     QueueState.CONFLICT -> "Требуется сверка изменений"
                 })
-                if (op.state == QueueState.CONFLICT) text("Операция сохранена. Автоматическая отправка приостановлена.")
+                if (op.state == QueueState.CONFLICT) {
+                    op.message?.let { text(it) }
+                    text("Операция сохранена. Автоматическая отправка приостановлена до устранения причины.")
+                }
             }
         }
     }
 
-    private fun reportDialog(order: RepairOrder) {
+    private fun awaitPartsDialog(order: RepairOrder) {
+        val reason = EditText(this).apply {
+            hint = "Что требуется со склада"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 2; maxLines = 4
+        }
+        val wrapper = LinearLayout(this).apply { setPadding(dp(20), dp(4), dp(20), 0); addView(reason, LinearLayout.LayoutParams(-1, -2)) }
+        val dialog = AlertDialog.Builder(this).setTitle("Ожидание материалов")
+            .setView(wrapper).setNegativeButton("Отмена", null).setPositiveButton("Приостановить", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = reason.text.toString().trim()
+                if (value.isEmpty() || value.length > 1000) {
+                    reason.error = "Укажите причину от 1 до 1000 символов"
+                } else {
+                    dialog.dismiss()
+                    mutate { repo, current -> repo.awaitParts(current, order.id, value) }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    /** Loads current warehouse balances before opening the completion form; cached data works offline. */
+    private fun openReport(order: RepairOrder) {
+        if (busy) return
+        val user = session ?: run { login(); return }
+        busy = true
+        restoreReport = true
+        lifecycleScope.launch {
+            var stock: List<StockMaterial> = emptyList()
+            var stockError: String? = null
+            try {
+                stock = withContext(Dispatchers.IO) {
+                    ApiRepairRepository(applicationContext).use { it.stock(user) }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (expiredSession(error)) return@launch
+                stockError = error.message ?: "Складские остатки недоступны"
+            } finally {
+                busy = false
+            }
+            if (!isFinishing && !isDestroyed) reportDialog(order, stock, stockError)
+        }
+    }
+
+    private fun reportDialog(order: RepairOrder, stock: List<StockMaterial>, stockError: String?) {
         val prefs = getSharedPreferences("report_drafts", MODE_PRIVATE)
-        val input = EditText(this).apply {
+        val report = EditText(this).apply {
             hint = "Что выполнено и каков результат"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             minLines = 3; maxLines = 8
             setText(prefs.getString(order.id, ""))
             doAfterTextChanged { prefs.edit().putString(order.id, it.toString()).apply() }
         }
-        val wrapper = LinearLayout(this).apply { setPadding(dp(20), dp(4), dp(20), 0); addView(input, LinearLayout.LayoutParams(-1, -2)) }
-        val dialog = AlertDialog.Builder(this).setTitle("Краткий отчёт")
-            .setView(wrapper).setNegativeButton("Отмена", null).setPositiveButton("Завершить", null).create()
+        val wrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), 0)
+        }
+        wrapper.addView(dialogLabel("Отчёт о работах"))
+        wrapper.addView(report, LinearLayout.LayoutParams(-1, -2))
+
+        val picks = mutableListOf<MaterialPick>()
+        if (stock.isEmpty()) {
+            wrapper.addView(dialogLabel(stockError ?: "Складские остатки недоступны. Завершите работу без списания материалов."))
+        } else {
+            wrapper.addView(dialogLabel("Списание материалов"))
+            wrapper.addView(dialogLabel("Можно добавить несколько строк. Количество проверяется по остатку, сервер проверяет повторно."))
+            val pickedLabel = dialogLabel("Материал не выбран")
+            val quantity = EditText(this).apply {
+                hint = "Количество"
+                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                isEnabled = false
+            }
+            val picksBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            var selected: StockMaterial? = null
+
+            fun renderPicks() {
+                picksBox.removeAllViews()
+                picks.forEachIndexed { index, pick ->
+                    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                    row.addView(TextView(this).apply {
+                        text = "${pick.name}: ${MaterialRules.display(pick.quantity)} ${pick.unit}"
+                        textSize = 16f
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                    row.addView(dialogButton("Убрать") {
+                        picks.removeAt(index)
+                        renderPicks()
+                    }, LinearLayout.LayoutParams(-2, -2))
+                    picksBox.addView(row)
+                }
+            }
+
+            wrapper.addView(pickedLabel)
+            wrapper.addView(dialogButton("Выбрать материал") {
+                val labels = stock.map { "${it.name} · остаток ${MaterialRules.display(it.quantity)} ${it.unit}" }
+                AlertDialog.Builder(this).setTitle("Материал со склада")
+                    .setItems(labels.toTypedArray()) { _, index ->
+                        selected = stock[index]
+                        pickedLabel.text = "Выбрано: ${stock[index].name} (${stock[index].unit})"
+                        quantity.isEnabled = true
+                    }
+                    .setNegativeButton("Отмена", null).show()
+            })
+            wrapper.addView(quantity, LinearLayout.LayoutParams(-1, -2))
+            wrapper.addView(dialogButton("Добавить материал") {
+                val material = selected
+                if (material == null) {
+                    toast("Сначала выберите материал")
+                } else {
+                    val value = MaterialRules.parseQuantity(quantity.text.toString())
+                    if (value == null) {
+                        quantity.error = "Введите количество больше нуля (до 3 знаков после запятой)"
+                    } else {
+                        try {
+                            val updated = MaterialRules.add(picks, material, value)
+                            picks.clear(); picks.addAll(updated)
+                            quantity.text.clear(); quantity.error = null
+                            renderPicks()
+                        } catch (error: IllegalArgumentException) {
+                            quantity.error = error.message
+                        }
+                    }
+                }
+            })
+            wrapper.addView(picksBox)
+        }
+
+        val scroll = ScrollView(this).apply { addView(wrapper) }
+        val dialog = AlertDialog.Builder(this).setTitle("Завершение работ")
+            .setView(scroll).setNegativeButton("Отмена", null).setPositiveButton("Завершить", null).create()
         activeReportDialog = dialog
-        dialog.setOnDismissListener { activeReportDialog = null }
+        dialog.setOnDismissListener {
+            activeReportDialog = null
+            restoreReport = false
+        }
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val report = input.text.toString().trim()
-                if (report.isEmpty() || report.length > 5000) {
-                    input.error = "Введите отчёт от 1 до 5000 символов"
+                val text = report.text.toString().trim()
+                val validated = if (picks.isEmpty() || stock.isEmpty()) picks.toList() else try {
+                    MaterialRules.validate(picks, stock)
+                } catch (error: IllegalArgumentException) {
+                    toast(error.message ?: "Проверьте количество материалов")
+                    return@setOnClickListener
+                }
+                if (text.isEmpty() || text.length > 5000) {
+                    report.error = "Введите отчёт от 1 до 5000 символов"
                 } else {
+                    prefs.edit().remove(order.id).apply()
                     dialog.dismiss()
-                    mutate { repo, current -> repo.complete(current, order.id, report) }
+                    mutate { repo, current -> repo.complete(current, order.id, text, validated) }
                 }
             }
         }
@@ -531,6 +714,18 @@ class RepairActivity : AppCompatActivity() {
         }
         content.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
         setOnClickListener { if (!busy) click() }
+    }
+    private fun dialogButton(label: String, click: () -> Unit) = MaterialButton(this).apply {
+        text = label; isAllCaps = false; minHeight = dp(44); maxLines = 2
+        cornerRadius = dp(5)
+        backgroundTintList = ColorStateList.valueOf(Color.parseColor("#E5ECF2"))
+        setTextColor(Color.parseColor("#1B4A72"))
+        setOnClickListener { click() }
+    }
+    private fun dialogLabel(label: String) = TextView(this).apply {
+        text = label; textSize = 15f
+        setTextColor(Color.parseColor("#575146"))
+        setPadding(0, dp(10), 0, dp(2))
     }
     private fun card(body: () -> Unit) {
         val parent = content

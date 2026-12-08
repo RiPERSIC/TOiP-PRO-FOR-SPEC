@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Avalonia.Media;
 
 namespace Toir.Prof.Desktop.Models;
 
@@ -27,6 +28,32 @@ public sealed record ScheduleEntry(
 
     [JsonIgnore]
     public string Title => $"{EquipmentLabel} · {MaintenanceTypeName ?? MaintenanceTypeId}";
+
+    [JsonIgnore]
+    public bool IsClosed => Status is "completed" or "done" or "cancelled" or "canceled";
+
+    public bool IsOverdueOn(DateOnly today) => !IsClosed && PlannedDate < today;
+
+    public bool IsSoonOn(DateOnly today) => !IsClosed && !IsOverdueOn(today) && PlannedDate <= today.AddDays(3);
+
+    [JsonIgnore]
+    public bool IsOverdue => IsOverdueOn(DateOnly.FromDateTime(DateTime.Today));
+
+    [JsonIgnore]
+    public bool IsSoon => IsSoonOn(DateOnly.FromDateTime(DateTime.Today));
+
+    [JsonIgnore]
+    public string RowBackground => IsOverdue ? "#FEE4E2" : IsSoon ? "#FEF0C7" : "Transparent";
+
+    [JsonIgnore]
+    public IBrush RowBrush => IsOverdue
+        ? new SolidColorBrush(Color.Parse("#FEE4E2"))
+        : IsSoon
+            ? new SolidColorBrush(Color.Parse("#FEF0C7"))
+            : Brushes.Transparent;
+
+    [JsonIgnore]
+    public string DueLabel => IsOverdue ? "Просрочено" : IsSoon ? "Ближайшие 3 дня" : "";
 }
 
 public sealed record ScheduleInput

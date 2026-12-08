@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Toir.Prof.Desktop.Models;
@@ -7,19 +6,30 @@ using Toir.Prof.Desktop.Services;
 
 namespace Toir.Prof.Desktop.ViewModels;
 
-public sealed partial class WorkOrdersViewModel : PageViewModel
+public sealed partial class WorkOrdersViewModel : PageViewModel, IParameterizedPage
 {
     private readonly IApiClient _api;
     private readonly INavigationService _navigation;
     private readonly IDialogService _dialogs;
     private readonly SessionService _session;
+    private readonly OperationQueue? _queue;
+    private readonly FormDraftStore? _drafts;
+    private bool _prefillHandled;
 
-    public WorkOrdersViewModel(IApiClient api, INavigationService navigation, IDialogService dialogs, SessionService session)
+    public WorkOrdersViewModel(
+        IApiClient api,
+        INavigationService navigation,
+        IDialogService dialogs,
+        SessionService session,
+        OperationQueue? queue = null,
+        FormDraftStore? drafts = null)
     {
         _api = api;
         _navigation = navigation;
         _dialogs = dialogs;
         _session = session;
+        _queue = queue;
+        _drafts = drafts;
         StatusFilters =
         [
             new(null, "Все статусы"),
@@ -49,15 +59,19 @@ public sealed partial class WorkOrdersViewModel : PageViewModel
         SelectedStatus = StatusFilters[0];
         SelectedPriority = PriorityFilters[0];
         SelectedType = TypeFilters[0];
+        RefreshPending();
     }
 
     public override string Title => "Заявки на ремонт";
+
+    /// <summary>ID оборудования, если форма создания открыта из карточки оборудования.</summary>
+    public string? Parameter { get; set; }
 
     public ObservableCollection<WorkOrder> Orders { get; } = [];
     public List<FilterOption> StatusFilters { get; }
     public List<FilterOption> PriorityFilters { get; }
     public List<FilterOption> TypeFilters { get; }
-    public List<int> PageSizes { get; } = [25, 50, 100, 200];
+    public List<int> PageSizes { get; } = [25, 50, 100];
 
     [ObservableProperty]
     private string search = "";
@@ -95,13 +109,44 @@ public sealed partial class WorkOrdersViewModel : PageViewModel
     [ObservableProperty]
     private bool isEmpty;
 
+    [ObservableProperty]
+    private int pendingCount;
+
     public bool CanCreate => _session.User?.CanCreateOrders == true;
     public bool HasNext => Page < TotalPages;
     public bool HasPrevious => Page > 1;
     public string PageLabel => $"{Page} / {TotalPages}";
     public string TotalLabel => $"Всего: {Total}";
+    public bool HasPending => PendingCount > 0;
+    public string PendingLabel => $"Отложенные операции: {PendingCount}";
+
+    partial void OnPendingCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(HasPending));
+        OnPropertyChanged(nameof(PendingLabel));
+    }
 
     public override async Task LoadAsync(CancellationToken cancellationToken = default)
+    {
+        await LoadPageAsync(cancellationToken);
+
+        if (!_prefillHandled && !string.IsNullOrWhiteSpace(Parameter))
+        {
+            _prefillHandled = true;
+            var equipmentId = Parameter;
+            Parameter = null;
+            await CreateOrderCoreAsync(equipmentId);
+        }
+        else
+        {
+            _prefillHandled = false;
+        }
+
+        if (HasPending)
+            await FlushPendingAsync(silent: true);
+    }
+
+    private async Task LoadPageAsync(CancellationToken cancellationToken)
     {
         if (IsBusy)
             return;
@@ -189,7 +234,9 @@ public sealed partial class WorkOrdersViewModel : PageViewModel
         if (string.IsNullOrWhiteSpace(field))
             return;
         if (Sort == field)
+        {
             SortOrder = SortOrder == "asc" ? "desc" : "asc";
+        }
         else
         {
             Sort = field;
@@ -207,7 +254,23 @@ public sealed partial class WorkOrdersViewModel : PageViewModel
     }
 
     [RelayCommand]
-    private async Task CreateOrderAsync()
+    private Task CreateOrderAsync() => CreateOrderCoreAsync(null);
+
+    [RelayCommand]
+    private async Task SendPendingAsync()
+    {
+        await FlushPendingAsync(silent: false);
+        await LoadPageAsync(CancellationToken.None);
+    }
+
+    [RelayCommand]
+    private void DismissPending()
+    {
+        _queue?.Clear();
+        RefreshPending();
+    }
+
+    private async Task CreateOrderCoreAsync(string? equipmentId)
     {
         if (!CanCreate)
             return;
@@ -238,7 +301,9 @@ public sealed partial class WorkOrdersViewModel : PageViewModel
         }
 
         string? createdId = null;
+        var queuedOffline = false;
         var equipmentOptions = equipment.Items.Select(x => new ChoiceOption(x.Id, $"{x.Name} · {x.InventoryNumber}")).ToList();
+        var preselected = equipmentOptions.FirstOrDefault(x => x.Value == equipmentId) ?? equipmentOptions[0];
         var typeOptions = types.Select(x => new ChoiceOption(x.Id, x.Display)).ToList();
         var brigadeOptions = brigades.Where(x => x.IsActive).Select(x => new ChoiceOption(x.Id, $"{x.Code} · {x.Name}")).ToList();
         var fields = new List<FormField>
@@ -247,7 +312,7 @@ public sealed partial class WorkOrdersViewModel : PageViewModel
             {
                 Key = "equipmentId", Label = "Оборудование", Kind = FieldKind.Choice, Required = true,
                 Options = equipmentOptions,
-                SelectedOption = equipmentOptions.First()
+                SelectedOption = preselected
             },
             new()
             {
@@ -289,8 +354,8 @@ public sealed partial class WorkOrdersViewModel : PageViewModel
             var end = FormValues.OptionalInstant(values, "plannedEnd", "Плановое окончание");
             if (start is not null && end is not null && end <= start)
                 throw new FormatException("Плановое окончание должно быть позже начала");
-            var brigade = FormValues.Text(values, "brigadeId");
-            var order = await _api.CreateWorkOrderAsync(new WorkOrderInput
+
+            var input = new WorkOrderInput
             {
                 EquipmentId = FormValues.Required(values, "equipmentId", "Оборудование"),
                 MaintenanceTypeId = FormValues.Text(values, "maintenanceTypeId"),
@@ -298,20 +363,88 @@ public sealed partial class WorkOrdersViewModel : PageViewModel
                 Priority = FormValues.Required(values, "priority", "Приоритет"),
                 Description = FormValues.Required(values, "description", "Описание"),
                 Reason = reason,
-                BrigadeId = brigade,
+                BrigadeId = FormValues.Text(values, "brigadeId"),
                 PlannedStart = start,
                 PlannedEnd = end
-            });
-            createdId = order.Id;
-            return null;
-        }, "Создать заявку");
+            };
 
-        if (ok)
+            try
+            {
+                var order = await _api.CreateWorkOrderAsync(input);
+                createdId = order.Id;
+                return null;
+            }
+            catch (ApiException ex) when (ex.StatusCode == 0)
+            {
+                if (_queue is null)
+                    throw;
+                _queue.Add(input, $"Заявка · {preselected.Label}");
+                queuedOffline = true;
+                RefreshPending();
+                return null;
+            }
+        }, "Создать заявку", new FormDraftOptions("work-order-create", "Новая заявка"));
+
+        if (!ok)
+            return;
+
+        if (queuedOffline)
         {
-            StatusMessage = "Заявка создана";
-            await LoadAsync();
-            if (createdId is not null)
-                _navigation.Navigate("work-order", createdId);
+            StatusMessage = "Нет связи с сервером. Заявка сохранена в очередь и будет отправлена автоматически.";
+            return;
         }
+
+        StatusMessage = "Заявка создана";
+        await LoadPageAsync(CancellationToken.None);
+        if (createdId is not null)
+            _navigation.Navigate("work-order", createdId);
+    }
+
+    private void RefreshPending() => PendingCount = _queue?.Load().Count ?? 0;
+
+    private async Task FlushPendingAsync(bool silent)
+    {
+        if (_queue is null)
+            return;
+
+        var pending = _queue.Load();
+        if (pending.Count == 0)
+        {
+            RefreshPending();
+            return;
+        }
+
+        var sent = 0;
+        foreach (var item in pending)
+        {
+            try
+            {
+                await _api.CreateWorkOrderAsync(item.Input);
+                _queue.Remove(item.Id);
+                sent++;
+            }
+            catch (ApiException ex) when (ex.StatusCode == 0 || ex.StatusCode >= 500)
+            {
+                break;
+            }
+            catch (ApiException)
+            {
+                // Некорректная операция не будет отправлена никогда — убираем из очереди.
+                _queue.Remove(item.Id);
+            }
+            catch (Exception ex)
+            {
+                DesktopLog.Warn("Не удалось отправить отложенную операцию", ex);
+                break;
+            }
+        }
+
+        RefreshPending();
+        if (sent > 0)
+            StatusMessage = sent == 1
+                ? "Отложенная заявка отправлена"
+                : $"Отправлено отложенных заявок: {sent}";
+        else if (!silent && HasPending)
+            ErrorMessage = "Сервер недоступен. Отложенные заявки останутся в очереди.";
     }
 }

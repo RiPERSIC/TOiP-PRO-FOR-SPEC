@@ -11,10 +11,12 @@ public sealed class Call(HttpContext http, Db db, Row user, JsonObject body)
     public Db Db => db;
     public Row User => user;
     public JsonObject Body => body;
+    public List<HubEvent> Events { get; } = [];
     public string Id => http.Request.RouteValues["item_id"]?.ToString() ?? "";
     public string? Q(string key) => http.Request.Query[key].FirstOrDefault();
     public string[] Csv(string key) => (Q(key) ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     public void Require(params string[] roles) => Security.Require(user, roles);
+    public void Emit(string type, string? id, string? status) => Events.Add(new HubEvent(type, id ?? "", status ?? "", Json.Now));
     public (int page, int size) Paging()
     {
         if (!int.TryParse(Q("page") ?? "1", out var p) || !int.TryParse(Q("pageSize") ?? "25", out var s) || p < 1 || s is < 1 or > 200)
@@ -23,7 +25,7 @@ public sealed class Call(HttpContext http, Db db, Row user, JsonObject body)
     }
 }
 
-public sealed class Api(NpgsqlDataSource dataSource, Security security)
+public sealed class Api(NpgsqlDataSource dataSource, Security security, EventHub events)
 {
     public void Map(RouteGroupBuilder group, string method, string path, Func<Call, Task<object?>> action, bool anonymous = false, int status = 200, bool idempotent = false)
     {
@@ -66,12 +68,14 @@ public sealed class Api(NpgsqlDataSource dataSource, Security security)
             if (value is IResult file)
             {
                 await transaction.CommitAsync();
+                events.Publish(call.Events);
                 return file;
             }
             var envelope = Json.Ok(value);
             if (signature is not null)
                 await db.Insert("idempotency_keys", new Row { ["user_id"] = user.Str("id"), ["key"] = key, ["request_hash"] = signature, ["status"] = status, ["response"] = JsonSerializer.SerializeToNode(envelope, Json.Options) });
             await transaction.CommitAsync();
+            events.Publish(call.Events);
             return Results.Json(envelope, Json.Options, statusCode: status);
         }).WithMetadata(new ApiRoute(method, path));
     }

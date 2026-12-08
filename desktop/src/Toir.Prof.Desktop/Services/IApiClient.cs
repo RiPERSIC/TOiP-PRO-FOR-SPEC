@@ -69,4 +69,6 @@ public interface IApiClient
 
     Task<ExportResult> CreateExportAsync(ExportRequest request, CancellationToken cancellationToken = default);
     Task<byte[]> DownloadExportAsync(string url, CancellationToken cancellationToken = default);
+
+    Task<ReportPreview> PreviewReportAsync(ReportPreviewRequest request, CancellationToken cancellationToken = default);
 }

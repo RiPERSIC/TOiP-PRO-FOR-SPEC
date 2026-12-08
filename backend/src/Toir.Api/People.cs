@@ -122,8 +122,8 @@ public static class People
             };
         });
         api.Map(g, "GET", "/notifications", async c => (await c.Db.Query("SELECT * FROM notifications WHERE user_id=$1" + (Domain.Flag(c.Q("unread")) ? " AND read_at IS NULL" : "") + " ORDER BY created_at DESC,id LIMIT 1000", c.User["id"])).Select(Notification));
-        api.Map(g, "POST", "/notifications/read-all", async c => { var rows = await c.Db.Query("UPDATE notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL RETURNING id", c.User["id"]); return new { updated = rows.Count }; });
-        api.Map(g, "POST", "/notifications/{item_id}/read", async c => Notification(await c.Db.One("UPDATE notifications SET read_at=coalesce(read_at,now()) WHERE id=$1 AND user_id=$2 RETURNING *", c.Id, c.User["id"]) ?? throw new ApiError(404, "Уведомление не найдено")));
+        api.Map(g, "POST", "/notifications/read-all", async c => { var rows = await c.Db.Query("UPDATE notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL RETURNING id", c.User["id"]); foreach (var row in rows) c.Emit("notification", row.Str("id"), "read"); return new { updated = rows.Count }; });
+        api.Map(g, "POST", "/notifications/{item_id}/read", async c => { var n = await c.Db.One("UPDATE notifications SET read_at=coalesce(read_at,now()) WHERE id=$1 AND user_id=$2 RETURNING *", c.Id, c.User["id"]) ?? throw new ApiError(404, "Уведомление не найдено"); c.Emit("notification", c.Id, "read"); return Notification(n); });
         api.Map(g, "GET", "/audit", async c => { c.Require("admin", "manager"); var f = new Filter(); if (c.Q("entity") is string entity) f.Add("t.entity=?", entity); if (c.Q("entityId") is string id) f.Add("t.entity_id=?", id); return await Domain.Page(c, "SELECT t.*", "FROM audit_log t", f, "t.id DESC"); });
         api.Map(g, "POST", "/integrations/1c/sync", async c =>
         {
@@ -141,6 +141,21 @@ public static class People
         });
     }
     private static readonly Lazy<string> DummyHash = new(() => Security.HashPassword("unused-timing-placeholder").GetAwaiter().GetResult());
+    public static string? PasswordProblem(string password)
+    {
+        var problems = new List<string>();
+        if (password.Length < 8)
+            problems.Add("минимум 8 символов");
+        if (!password.Any(char.IsUpper))
+            problems.Add("хотя бы одна заглавная буква");
+        if (!password.Any(char.IsLower))
+            problems.Add("хотя бы одна строчная буква");
+        if (!password.Any(char.IsDigit))
+            problems.Add("хотя бы одна цифра");
+        if (!password.Any(x => !char.IsLetterOrDigit(x) && !char.IsWhiteSpace(x)))
+            problems.Add("хотя бы один специальный символ");
+        return problems.Count == 0 ? null : "Требуется " + string.Join(", ", problems);
+    }
     private static async Task<Row> UserData(JsonObject b, bool create)
     {
         b.Allowed(UserFields);
@@ -154,14 +169,14 @@ public static class People
         }
         foreach (var (wire, sql) in new[] { ("fullName", "full_name"), ("position", "position"), ("phone", "phone"), ("workshopId", "workshop_id"), ("brigadeId", "brigade_id") })
             if (create || b.ContainsKey(wire))
-                d[sql] = b.Text(wire, create && wire == "fullName", wire is "workshopId" or "brigadeId" ? 80 : 200) ?? (wire == "position" ? "" : null);
+                d[sql] = b.Text(wire, create && wire == "fullName", wire is "workshopId" or "brigadeId" ? 80 : 200);
         if (d.GetValueOrDefault("phone") is string phone && !System.Text.RegularExpressions.Regex.IsMatch(phone, @"^\+?[0-9 ()-]{7,25}$"))
             throw new ApiError(400, "Некорректный номер телефона");
         if (create || b.ContainsKey("password"))
         {
             var p = b.Text("password", true, 256)!;
-            if (p.Length < 8)
-                throw new ApiError(400, "Пароль: минимум 8 символов");
+            if (PasswordProblem(p) is string problem)
+                throw new ApiError(400, "Пароль не соответствует требованиям безопасности", new { password = problem });
             d["password_hash"] = await Security.HashPassword(p);
         }
         if (create || b.ContainsKey("role"))

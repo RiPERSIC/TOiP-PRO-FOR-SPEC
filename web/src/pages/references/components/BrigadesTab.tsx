@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Badge, Button, Card, EmptyState, ErrorState, Select, Skeleton } from '../../../components/ui';
 import { http } from '../../../api/client';
+import { describeApiError } from '../../../api/errors';
 import { useAuth } from '../../../store/auth';
 import { IconBuilding, IconUsers } from '../../../components/ui/icons';
 import { useApiQuery } from '../../../hooks/useApiQuery';
@@ -58,7 +59,7 @@ function BrigadeLeader({ brigade, editable, onSaved }: { brigade: BrigadeListIte
       const response = await http.put(`/brigades/${encodeURIComponent(brigade.id)}/leader`, { leaderId: selected || null });
       if (!response.success) throw new Error(response.message || 'Не удалось назначить бригадира');
       setSaved(selected); setNotice('Бригадир сохранён'); onSaved();
-    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Не удалось назначить бригадира'); }
+    } catch (failure) { setError(describeApiError(failure, 'Не удалось назначить бригадира')); }
     finally { setSaving(false); }
   }
   return <div className="ref-brigade__leader">

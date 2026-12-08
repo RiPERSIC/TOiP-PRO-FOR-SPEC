@@ -17,6 +17,9 @@ object AppSession {
     @Volatile internal var accessToken = ""
     @Volatile internal var refreshToken = ""
     @Volatile var baseUrl = ""
+    @Volatile private var appContext: Context? = null
+
+    fun attach(context: Context) { appContext = context.applicationContext }
     fun login(context: Context, endpoint: String, email: String, password: String): CrewSession {
         val url = endpoint.trim().trimEnd('/')
         require(url.startsWith("https://") || url.startsWith("http://")) { "Укажите полный адрес API с http:// или https://" }
@@ -41,6 +44,7 @@ object AppSession {
         }
         val session = CrewSession(user.optString("fullName", email), if (leader) CrewRole.FOREMAN else CrewRole.MEMBER, brigade, user.getString("id"), role, url)
         synchronized(guard) { checkGeneration(loginGeneration); current = session }
+        BackgroundAuth.save(context, session, data.getString("refreshToken"))
         context.getSharedPreferences("api_settings", Context.MODE_PRIVATE).edit().putString("base_url", url).apply()
         return session
     }
@@ -49,6 +53,7 @@ object AppSession {
             val old = accessToken to baseUrl
             generation++; current = null; accessToken = ""; refreshToken = ""; old
         }
+        BackgroundAuth.clear(context)
         Thread {
             try {
                 val connection = URL("$endpoint/auth/logout").openConnection() as HttpURLConnection
@@ -57,6 +62,34 @@ object AppSession {
                 try { connection.inputStream.close() } finally { connection.disconnect() }
             } catch (_: Exception) { /* Local logout always succeeds, including offline. */ }
         }.start()
+    }
+
+    /**
+     * WorkManager runs in a fresh process after the app is evicted. It temporarily restores the
+     * saved refresh token so the repository and its outbox can be reused, then releases it.
+     */
+    fun resumeBackground(context: Context): CrewSession? = synchronized(guard) {
+        current?.let { return@synchronized it }
+        val saved = BackgroundAuth.load(context) ?: return@synchronized null
+        generation++
+        accessToken = ""
+        refreshToken = saved.refreshToken
+        baseUrl = saved.session.serverUrl
+        current = saved.session
+        saved.session
+    }
+
+    fun releaseBackground(session: CrewSession) = synchronized(guard) {
+        if (current === session) {
+            generation++; current = null; accessToken = ""; refreshToken = ""
+        }
+    }
+
+    internal fun persistTokens() {
+        val context = appContext ?: return
+        val session = current ?: return
+        val token = synchronized(guard) { refreshToken }
+        if (token.isNotBlank()) BackgroundAuth.save(context, session, token)
     }
     internal fun checkGeneration(expected: Long) {
         if(generation != expected) throw kotlinx.coroutines.CancellationException("Сессия изменилась")
@@ -75,6 +108,7 @@ object ApiClient {
             AppSession.checkGeneration(generation)
             AppSession.accessToken = data.getString("accessToken"); AppSession.refreshToken = data.getString("refreshToken")
         }
+        AppSession.persistTokens()
     }
     fun request(method: String, path: String, body: JSONObject? = null, key: String? = null, authenticated: Boolean = true, retry: Boolean = true, session: CrewSession? = null, expectedEndpoint: String? = null, expectedGeneration: Long? = null): Any {
         val (connection,generation) = open(method, path, authenticated,session,expectedEndpoint,expectedGeneration)

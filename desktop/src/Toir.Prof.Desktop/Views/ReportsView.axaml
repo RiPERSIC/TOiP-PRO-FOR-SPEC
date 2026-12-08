@@ -5,106 +5,270 @@
              x:Class="Toir.Prof.Desktop.Views.ReportsView"
              x:DataType="vm:ReportsViewModel">
 
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <Grid ColumnDefinitions="1.1*,1*" ColumnSpacing="16" MaxWidth="1080" HorizontalAlignment="Left">
+  <Grid ColumnDefinitions="370,*" ColumnSpacing="16">
 
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="h2" Text="Формирование отчёта" />
-          <TextBlock Classes="caption" Text="Отчёт формируется на сервере и скачивается по одноразовой ссылке." />
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="14">
 
-          <StackPanel Spacing="4">
-            <TextBlock Classes="caption" Text="Тип отчёта" />
-            <ComboBox ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType}"
-                      HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="models:FilterOption">
-                  <TextBlock Text="{Binding Label}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </StackPanel>
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="h2" Text="Формирование отчёта" />
+            <TextBlock Classes="caption" Text="Отчёт формируется на сервере; предпросмотр показывает те же данные без скачивания." />
 
-          <StackPanel Spacing="4">
-            <TextBlock Classes="caption" Text="Формат" />
-            <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}"
-                      HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="models:FilterOption">
-                  <TextBlock Text="{Binding Label}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </StackPanel>
-
-          <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
             <StackPanel Spacing="4">
-              <TextBlock Classes="caption" Text="Период с" />
-              <DatePicker SelectedDate="{Binding FromDate}" HorizontalAlignment="Stretch" />
+              <TextBlock Classes="caption" Text="Тип отчёта" />
+              <ComboBox ItemsSource="{Binding Types}" SelectedItem="{Binding SelectedType}"
+                        HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="models:FilterOption">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
             </StackPanel>
-            <StackPanel Grid.Column="1" Spacing="4">
-              <TextBlock Classes="caption" Text="Период по" />
-              <DatePicker SelectedDate="{Binding ToDate}" HorizontalAlignment="Stretch" />
+
+            <StackPanel Spacing="4">
+              <TextBlock Classes="caption" Text="Формат экспорта" />
+              <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}"
+                        HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="models:FilterOption">
+                    <TextBlock Text="{Binding Label}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
             </StackPanel>
-          </Grid>
 
-          <StackPanel Spacing="4" IsVisible="{Binding NeedsWorkshop}">
-            <TextBlock Classes="caption" Text="Цех" />
-            <ComboBox ItemsSource="{Binding Workshops}" SelectedItem="{Binding SelectedWorkshop}"
-                      HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="models:Workshop">
-                  <TextBlock Text="{Binding Display}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="caption" Text="Период с" />
+                <DatePicker SelectedDate="{Binding FromDate}" HorizontalAlignment="Stretch" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="4">
+                <TextBlock Classes="caption" Text="Период по" />
+                <DatePicker SelectedDate="{Binding ToDate}" HorizontalAlignment="Stretch" />
+              </StackPanel>
+            </Grid>
+
+            <StackPanel Spacing="4" IsVisible="{Binding NeedsWorkshop}">
+              <TextBlock Classes="caption" Text="Цех" />
+              <ComboBox ItemsSource="{Binding Workshops}" SelectedItem="{Binding SelectedWorkshop}"
+                        HorizontalAlignment="Stretch">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="models:Workshop">
+                    <TextBlock Text="{Binding Display}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+
+            <StackPanel Spacing="4" IsVisible="{Binding NeedsEntity}">
+              <TextBlock Classes="caption" Text="ID объекта" />
+              <TextBox Text="{Binding EntityId}" Watermark="Например: EQ-001 или Z-2026-000001" />
+              <TextBlock Classes="caption" Text="Для карточки оборудования или заявки укажите идентификатор." />
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,4,0,0">
+              <Button Content="Предпросмотр" Command="{Binding PreviewCommand}"
+                      IsEnabled="{Binding CanPreview}" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" />
+              <Button Grid.Column="1" Classes="primary" Content="Сформировать и скачать"
+                      Command="{Binding GenerateCommand}" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" />
+            </Grid>
+            <TextBlock Classes="caption" Text="Предпросмотр доступен для сводных отчётов: заявки, простои, материалы, график ТО."
+                       IsVisible="{Binding !CanPreview}" />
+            <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding IsBusy}" />
           </StackPanel>
+        </Border>
 
-          <StackPanel Spacing="4" IsVisible="{Binding NeedsEntity}">
-            <TextBlock Classes="caption" Text="ID объекта" />
-            <TextBox Text="{Binding EntityId}" Watermark="Например: EQ-001 или Z-2026-000001" />
-            <TextBlock Classes="caption" Text="Для карточки оборудования или заявки укажите идентификатор." />
-          </StackPanel>
-
-          <Button Classes="primary" Content="Сформировать и скачать" Command="{Binding GenerateCommand}"
-                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,6,0,0" />
-          <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="3" />
-        </StackPanel>
-      </Border>
-
-      <StackPanel Grid.Column="1" Spacing="14">
         <Border Classes="card">
           <StackPanel Spacing="10">
-            <TextBlock Classes="h2" Text="Последний отчёт" />
+            <TextBlock Classes="h2" Text="Сохранённые шаблоны" />
+            <ComboBox ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}"
+                      HorizontalAlignment="Stretch" IsVisible="{Binding HasTemplates}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="models:ReportTemplate">
+                  <StackPanel Spacing="1">
+                    <TextBlock Text="{Binding Display}" FontSize="12" />
+                    <TextBlock Text="{Binding SavedAt, StringFormat='{}{0:dd.MM.yyyy HH:mm}'}"
+                               FontSize="10" Foreground="{StaticResource MutedBrush}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Classes="caption" Text="Шаблонов пока нет. Настройте параметры и сохраните их."
+                       IsVisible="{Binding !HasTemplates}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+              <Button Content="Применить" Command="{Binding ApplyTemplateCommand}"
+                      IsEnabled="{Binding HasSelectedTemplate}" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" />
+              <Button Grid.Column="1" Content="Удалить" Command="{Binding DeleteTemplateCommand}"
+                      IsEnabled="{Binding HasSelectedTemplate}" HorizontalAlignment="Stretch"
+                      HorizontalContentAlignment="Center" />
+            </Grid>
+            <Button Classes="ghost" Content="Сохранить текущие параметры"
+                    Command="{Binding SaveTemplateCommand}" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="Последний экспорт" />
             <StackPanel Spacing="3" IsVisible="{Binding HasLastFile}">
               <TextBlock Text="{Binding LastFile}" FontWeight="SemiBold" />
               <TextBlock Text="{Binding LastSize}" Classes="caption" />
             </StackPanel>
-            <TextBlock Classes="caption" Text="Отчёт ещё не формировался" IsVisible="{Binding !HasLastFile}" />
+            <TextBlock Classes="caption" Text="Файл ещё не формировался" IsVisible="{Binding !HasLastFile}" />
             <Border Classes="soft">
               <StackPanel Spacing="4">
                 <TextBlock Classes="caption" Text="Права доступа" />
                 <TextBlock Text="{Binding RoleHint}" FontSize="12" />
                 <TextBlock Classes="caption"
-                           Text="Данные ограничены вашим цехом и ролью. Ссылка действует 15 секунд." />
+                           Text="Данные ограничены вашим цехом и ролью. Ссылка на скачивание действует 15 секунд." />
               </StackPanel>
             </Border>
           </StackPanel>
         </Border>
 
-        <Border Classes="card">
-          <StackPanel Spacing="8">
-            <TextBlock Classes="h3" Text="Доступные отчёты" />
-            <ItemsControl ItemsSource="{Binding Types}">
-              <ItemsControl.ItemTemplate>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border Grid.Column="1" Classes="card" Padding="16">
+      <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="10">
+
+        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="h2" Text="Предпросмотр отчёта" />
+            <TextBlock Text="{Binding PreviewTitle}" Classes="caption" IsVisible="{Binding HasPreview}" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <TextBlock Text="Группировка" Classes="caption" VerticalAlignment="Center"
+                       IsVisible="{Binding HasPreview}" />
+            <ComboBox ItemsSource="{Binding GroupOptions}" SelectedItem="{Binding SelectedGroup}"
+                      Width="180" IsVisible="{Binding HasPreview}">
+              <ComboBox.ItemTemplate>
                 <DataTemplate x:DataType="models:FilterOption">
-                  <TextBlock Text="{Binding Label}" FontSize="12" Margin="0,2" />
+                  <TextBlock Text="{Binding Label}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+        </Grid>
+
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding PreviewSummary}" IsVisible="{Binding HasSummary}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="models:ReportSummaryItem">
+              <Border Classes="soft" Padding="10,6" Margin="0,0,8,8" MinWidth="150">
+                <StackPanel Spacing="1">
+                  <TextBlock Text="{Binding Label}" Classes="caption" />
+                  <TextBlock Text="{Binding Value}" FontWeight="SemiBold" FontSize="14" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border Grid.Row="2" Classes="soft" Padding="12" IsVisible="{Binding HasChart}">
+          <StackPanel Spacing="6">
+            <TextBlock Text="Диаграмма" Classes="h3" />
+            <ItemsControl ItemsSource="{Binding PreviewBars}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PreviewBar">
+                  <Grid ColumnDefinitions="220,Auto,Auto" Margin="0,2">
+                    <TextBlock Text="{Binding Label}" FontSize="11" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                    <Border Grid.Column="1" Width="{Binding Height}" Height="14" CornerRadius="3"
+                            Background="{Binding Color}" Margin="8,0" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="{Binding ValueLabel}" FontSize="11"
+                               FontWeight="SemiBold" VerticalAlignment="Center" />
+                  </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
         </Border>
-      </StackPanel>
-    </Grid>
-  </ScrollViewer>
+
+        <Grid Grid.Row="3">
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                        IsVisible="{Binding HasPreview}">
+            <StackPanel Spacing="2">
+              <ItemsControl ItemsSource="{Binding PreviewHeaders}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PreviewHeader">
+                    <Button Classes="ghost small" Width="{Binding Width}" HorizontalContentAlignment="Left"
+                            Command="{Binding $parent[UserControl].DataContext.SortPreviewCommand}"
+                            CommandParameter="{Binding Key}" Padding="8,5" Margin="0,0,2,0">
+                      <StackPanel Orientation="Horizontal" Spacing="2">
+                        <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding SortMarker}" FontSize="11" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Border Classes="separator" />
+              <ItemsControl ItemsSource="{Binding PreviewDisplayRows}" x:CompileBindings="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Spacing="1">
+                      <Border IsVisible="{Binding IsGroup}" Background="{StaticResource SurfaceAltBrush}"
+                              CornerRadius="4" Padding="8,5" Margin="0,4,0,1">
+                        <TextBlock Text="{Binding GroupTitle}" FontWeight="SemiBold" FontSize="11" />
+                      </Border>
+                      <ItemsControl ItemsSource="{Binding Cells}" IsVisible="{Binding IsData}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:PreviewCell">
+                            <Border BorderBrush="{StaticResource BorderSoftBrush}" BorderThickness="0,0,0,1"
+                                    Padding="8,4" Width="{Binding Width}">
+                              <TextBlock Text="{Binding Text}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+
+          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6"
+                      IsVisible="{Binding !HasPreview}">
+            <TextBlock Classes="muted" Text="Предпросмотр ещё не сформирован."
+                       HorizontalAlignment="Center" />
+            <TextBlock Classes="caption" Text="Выберите параметры и нажмите «Предпросмотр»."
+                       HorizontalAlignment="Center" />
+          </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="4" IsVisible="{Binding PreviewEmpty}" Background="{StaticResource SurfaceAltBrush}"
+                CornerRadius="8" Padding="10">
+          <TextBlock Classes="caption" Text="За выбранный период данных нет." />
+        </Border>
+        <Border Grid.Row="4" IsVisible="{Binding PreviewUnavailable}" Background="{StaticResource WarningSoftBrush}"
+                CornerRadius="8" Padding="10">
+          <TextBlock Text="{Binding PreviewMessage}" FontSize="11" />
+        </Border>
+
+      </Grid>
+    </Border>
+
+  </Grid>
 </UserControl>

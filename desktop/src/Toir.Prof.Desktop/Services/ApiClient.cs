@@ -66,7 +66,10 @@ public sealed class ApiClient : IApiClient
             ("pageSize", query.PageSize.ToString(CultureInfo.InvariantCulture)),
             ("search", query.Search),
             ("status", query.Status),
-            ("workshopId", query.WorkshopId));
+            ("workshopId", query.WorkshopId),
+            ("model", query.Model),
+            ("sortBy", query.SortBy),
+            ("sortDir", query.SortDir));
         return SendJsonAsync<PagedResult<Equipment>>(HttpMethod.Get, path, cancellationToken: cancellationToken);
     }
 
@@ -119,8 +122,11 @@ public sealed class ApiClient : IApiClient
             ("pageSize", query.PageSize.ToString(CultureInfo.InvariantCulture)),
             ("search", query.Search),
             ("status", query.Status),
+            ("maintenanceTypeId", query.MaintenanceTypeId),
             ("from", Date(query.From)),
-            ("to", Date(query.To)));
+            ("to", Date(query.To)),
+            ("sortBy", query.SortBy),
+            ("sortDir", query.SortDir));
         return SendJsonAsync<PagedResult<ScheduleEntry>>(HttpMethod.Get, path, cancellationToken: cancellationToken);
     }
 
@@ -153,6 +159,8 @@ public sealed class ApiClient : IApiClient
             ("type", query.Type),
             ("brigadeId", query.BrigadeId),
             ("overdue", query.Overdue ? "true" : null),
+            ("from", Date(query.From)),
+            ("to", Date(query.To)),
             ("sort", query.Sort),
             ("order", query.Order));
         return SendJsonAsync<PagedResult<WorkOrder>>(HttpMethod.Get, path, cancellationToken: cancellationToken);
@@ -298,6 +306,37 @@ public sealed class ApiClient : IApiClient
             throw await ErrorAsync(response, cancellationToken);
         return await response.Content.ReadAsByteArrayAsync(cancellationToken);
     }
+
+    public async Task<ReportPreview> PreviewReportAsync(ReportPreviewRequest request, CancellationToken cancellationToken = default)
+    {
+        var dto = await SendJsonAsync<ReportPreviewDto>(
+            HttpMethod.Post, "/reports/preview", request, cancellationToken: cancellationToken);
+        var columns = dto.Columns ?? [];
+        var rows = (dto.Rows ?? [])
+            .Select(row => new ReportPreviewRow(row.ToDictionary(
+                x => x.Key,
+                x => CellText(x.Value),
+                StringComparer.Ordinal)))
+            .ToList();
+        return new ReportPreview(
+            string.IsNullOrWhiteSpace(dto.Title) ? Labels.ReportType(request.Type ?? "") : dto.Title,
+            columns,
+            rows,
+            dto.Series ?? [],
+            dto.Summary ?? []);
+    }
+
+    private static string? CellText(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.String => value.GetString(),
+        JsonValueKind.Number => value.TryGetDecimal(out var number)
+            ? number.ToString("0.##", CultureInfo.CurrentCulture)
+            : value.GetRawText(),
+        JsonValueKind.True => "Да",
+        JsonValueKind.False => "Нет",
+        JsonValueKind.Null or JsonValueKind.Undefined => null,
+        _ => value.GetRawText()
+    };
 
     private async Task<T> SendJsonAsync<T>(
         HttpMethod method,
@@ -482,6 +521,7 @@ public sealed class ApiClient : IApiClient
             404 => "Объект не найден или недоступен",
             409 => "Данные устарели. Обновите карточку и повторите действие",
             429 => "Слишком много запросов",
+            >= 500 => "Сервер временно недоступен. Попробуйте позже",
             _ => $"Ошибка сервера (HTTP {(int)response.StatusCode})"
         };
         return new ApiException((int)response.StatusCode, message, retryAfter: RetryAfter(response));

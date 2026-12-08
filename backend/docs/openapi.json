@@ -797,6 +797,37 @@
               "minimum": 1,
               "maximum": 200
             }
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "description": "Поле серверной сортировки.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inventoryNumber",
+                "name",
+                "model",
+                "status",
+                "commissionedOn",
+                "location"
+              ]
+            }
+          },
+          {
+            "name": "sortDir",
+            "in": "query",
+            "required": false,
+            "description": "Направление сортировки.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "asc"
+            }
           }
         ]
       },
@@ -3089,6 +3120,36 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 200
+            }
+          },
+          {
+            "name": "sortBy",
+            "in": "query",
+            "required": false,
+            "description": "Поле серверной сортировки.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "plannedDate",
+                "status",
+                "equipment",
+                "maintenanceType",
+                "brigade"
+              ]
+            }
+          },
+          {
+            "name": "sortDir",
+            "in": "query",
+            "required": false,
+            "description": "Направление сортировки.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "asc"
             }
           }
         ]
@@ -10871,6 +10932,133 @@
           }
         }
       }
+    },
+    "/api/v1/reports/preview": {
+      "post": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Report Preview",
+        "description": "Серверный предпросмотр отчёта для desktop-клиента. Доступен также как POST /api/reports/preview.",
+        "operationId": "report_preview_api_v1_reports_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportPreviewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ReportPreview"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Server-Sent Events",
+        "description": "Поток text/event-stream. При подключении отправляет событие ready, каждые 15 секунд — комментарий heartbeat, после успешных мутаций — событие changed. Доступен также как GET /api/events. Браузерный EventSource может передать токен в query-параметре access_token.",
+        "operationId": "events_api_v1_events_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "query",
+            "required": false,
+            "description": "JWT для EventSource, если заголовок Authorization недоступен.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SSE stream",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -11061,6 +11249,13 @@
             ],
             "title": "Passporturl"
           },
+          "runningHours": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Runninghours",
+            "description": "Текущая наработка оборудования, моточасы. Не может быть отрицательной.",
+            "default": 0.0
+          },
           "comment": {
             "anyOf": [
               {
@@ -11227,6 +11422,19 @@
             ],
             "title": "Passporturl"
           },
+          "runningHours": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runninghours",
+            "description": "Текущая наработка оборудования, моточасы."
+          },
           "comment": {
             "anyOf": [
               {
@@ -11376,6 +11584,13 @@
             "minimum": 0.0,
             "title": "Periodicitydays"
           },
+          "periodHours": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Periodhours",
+            "description": "Периодичность по наработке, моточасы; 0 — периодичность в моточасах не задана.",
+            "default": 0.0
+          },
           "durationHours": {
             "anyOf": [
               {
@@ -11449,6 +11664,19 @@
               }
             ],
             "title": "Periodicitydays"
+          },
+          "periodHours": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodhours",
+            "description": "Периодичность по наработке, моточасы."
           },
           "durationHours": {
             "anyOf": [
@@ -12122,7 +12350,8 @@
             "type": "string",
             "maxLength": 256,
             "minLength": 8,
-            "title": "Password"
+            "title": "Password",
+            "description": "Минимум 8 символов, заглавная и строчная буквы, цифра и специальный символ. При нарушении API возвращает 400 с details.password."
           },
           "fullName": {
             "type": "string",
@@ -12208,13 +12437,15 @@
           "password": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "minLength": 8
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Password"
+            "title": "Password",
+            "description": "Минимум 8 символов, заглавная и строчная буквы, цифра и специальный символ. При нарушении API возвращает 400 с details.password."
           },
           "fullName": {
             "anyOf": [
@@ -12460,6 +12691,12 @@
             ],
             "title": "Passporturl"
           },
+          "runningHours": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Runninghours",
+            "description": "Текущая наработка оборудования, моточасы. Не может быть отрицательной."
+          },
           "id": {
             "type": "string"
           },
@@ -12490,6 +12727,12 @@
           },
           "periodicityDays": {
             "type": "integer"
+          },
+          "periodHours": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Periodhours",
+            "description": "Периодичность по наработке, моточасы; 0 — периодичность в моточасах не задана."
           },
           "durationHours": {
             "anyOf": [
@@ -13258,6 +13501,160 @@
           "createdAt",
           "url"
         ]
+      },
+      "ReportPreviewInput": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "requests",
+              "downtime",
+              "materials",
+              "schedule"
+            ],
+            "title": "Type"
+          },
+          "dateFrom": {
+            "type": "string",
+            "format": "date",
+            "title": "Datefrom"
+          },
+          "dateTo": {
+            "type": "string",
+            "format": "date",
+            "title": "Dateto"
+          },
+          "workshopId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workshopid"
+          },
+          "equipmentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equipmentid"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "json",
+                  "pdf",
+                  "csv",
+                  "xlsx"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Format"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "dateFrom",
+          "dateTo"
+        ],
+        "title": "ReportPreviewInput"
+      },
+      "ReportPreview": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "string",
+                    "number"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "type"
+              ]
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ]
+            }
+          },
+          "summary": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {}
+              },
+              "required": [
+                "label",
+                "value"
+              ]
+            }
+          }
+        },
+        "required": [
+          "title",
+          "columns",
+          "rows",
+          "series",
+          "summary"
+        ],
+        "title": "ReportPreview"
       }
     },
     "securitySchemes": {

@@ -5,8 +5,8 @@ namespace Toir.Api;
 
 public static class Catalogs
 {
-    public const string EquipmentFields = "name model workshopId commissioningDate inventoryNumber factoryNumber startDate location status manufacturer warrantyUntil passportUrl comment";
-    public const string TypeFields = "name periodicityDays durationHours description requiresStop isActive code";
+    public const string EquipmentFields = "name model workshopId commissioningDate inventoryNumber factoryNumber startDate location status manufacturer warrantyUntil passportUrl comment runningHours";
+    public const string TypeFields = "name periodicityDays periodHours durationHours description requiresStop isActive code";
     public const string MaterialFields = "name unit quantity minQuantity price storagePlace supplier code";
     public static Row EquipmentData(JsonObject b)
     {
@@ -25,21 +25,26 @@ public static class Catalogs
             ["status"] = b.Enum("status", "active repair idle decommissioned", "active") is "repair" ? "in_repair" : b.Text("status") ?? "active",
             ["manufacturer"] = b.Text("manufacturer", false, 200),
             ["warranty_until"] = b.Date("warrantyUntil"),
-            ["passport_url"] = b.Text("passportUrl", false, 1000)
+            ["passport_url"] = b.Text("passportUrl", false, 1000),
+            ["running_hours"] = b.Number("runningHours", required: false, scale: 2)
         };
     }
     public static Row TypeData(JsonObject b)
     {
         b.Allowed(TypeFields);
         var days = b.Number("periodicityDays", scale: 0);
+        var hours = b.Number("periodHours", required: false, scale: 2);
         if (days > 36500)
             throw new ApiError(400, "Слишком большая периодичность");
+        if (hours >= 100000000m)
+            throw new ApiError(400, "Слишком большая периодичность в моточасах");
         return new()
         {
             ["code"] = b.Text("code", false, 30) ?? "TO-" + Json.Id()[..8],
             ["name"] = b.Text("name", true, 200),
             ["description"] = b.Text("description", false, 3000) ?? "",
             ["period_days"] = days == 0 ? null : (int)days,
+            ["period_hours"] = hours == 0 ? null : hours,
             ["duration_hours"] = b.Number("durationHours", 0.01m, scale: 2),
             ["requires_stop"] = b.Flag("requiresStop"),
             ["active"] = b.Flag("isActive")
@@ -78,7 +83,25 @@ public static class Catalogs
             var q = Domain.Search(c);
             if (q != "")
                 f.Add("e.name ILIKE ? OR e.model ILIKE ? OR e.inventory_number ILIKE ?", "%" + q + "%", "%" + q + "%", "%" + q + "%");
-            return await Domain.Page(c, "SELECT e.*", "FROM equipment e", f, "e.id", "equipment");
+            if (c.Q("model") is { Length: > 0 } model)
+                f.Add("e.model ILIKE ?", "%" + model + "%");
+            var sorts = new Dictionary<string, string>
+            {
+                ["inventoryNumber"] = "e.inventory_number",
+                ["name"] = "e.name",
+                ["model"] = "e.model",
+                ["status"] = "e.status",
+                ["commissionedOn"] = "e.commissioned_on",
+                ["location"] = "e.location"
+            };
+            var sortBy = c.Q("sortBy");
+            var sortDir = c.Q("sortDir");
+            if (sortDir is not null && sortDir is not ("asc" or "desc"))
+                throw new ApiError(400, "sortDir: asc или desc");
+            if (sortBy is not null && !sorts.ContainsKey(sortBy))
+                throw new ApiError(400, "Некорректное поле сортировки: sortBy");
+            var order = sortBy is null && sortDir is null ? "e.id" : sorts.GetValueOrDefault(sortBy ?? "inventoryNumber", "e.id") + " " + (sortDir ?? "asc");
+            return await Domain.Page(c, "SELECT e.*", "FROM equipment e", f, order + ",e.id", "equipment");
         });
         api.Map(g, "GET", "/equipment/status-summary", async c =>
         {
@@ -137,7 +160,7 @@ public static class Catalogs
             });
             return DocumentWire(row);
         }, status: 201);
-        api.Map(g, "POST", "/equipment", async c => { c.Require("admin", "engineer"); var data = EquipmentData(c.Body); data["created_by"] = c.User["id"]; data["updated_by"] = c.User["id"]; return Wire.Of(await c.Db.Insert("equipment", data), "equipment"); }, status: 201, idempotent: true);
+        api.Map(g, "POST", "/equipment", async c => { c.Require("admin", "engineer"); var data = EquipmentData(c.Body); data["created_by"] = c.User["id"]; data["updated_by"] = c.User["id"]; var row = await c.Db.Insert("equipment", data); c.Emit("equipment", row.Str("id"), row.Str("status")); return Wire.Of(row, "equipment"); }, status: 201, idempotent: true);
         api.Map(g, "PUT", "/equipment/{item_id}", async c =>
         {
             c.Require("admin", "engineer");
@@ -148,7 +171,9 @@ public static class Catalogs
             data["updated_by"] = c.User["id"];
             if ((string?)data["status"] == "decommissioned" && await c.Db.One("SELECT id FROM work_orders WHERE equipment_id=$1 AND status NOT IN('closed','cancelled') LIMIT 1", c.Id) is not null)
                 throw new ApiError(409, "Есть незакрытые заявки");
-            return Wire.Of(await c.Db.Update("equipment", c.Id, data), "equipment");
+            var updated = await c.Db.Update("equipment", c.Id, data);
+            c.Emit("equipment", c.Id, updated!.Str("status"));
+            return Wire.Of(updated, "equipment");
         });
         api.Map(g, "DELETE", "/equipment/{item_id}", async c =>
         {
@@ -157,6 +182,7 @@ public static class Catalogs
             if (await c.Db.One("SELECT id FROM work_orders WHERE equipment_id=$1 UNION ALL SELECT id FROM schedules WHERE equipment_id=$1 LIMIT 1", c.Id) is not null)
                 throw new ApiError(409, "Оборудование имеет связанные заявки или график");
             await c.Db.Update("equipment", c.Id, new Row { ["deleted_at"] = Json.Now, ["updated_by"] = c.User["id"] });
+            c.Emit("equipment", c.Id, "deleted");
             return new
             {
                 id = c.Id

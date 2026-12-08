@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ApiError, http } from '../../../api/client';
 import {
+  describeApiError,
+  extractFieldErrors,
+  pickFieldError,
+} from '../../../api/errors';
+import {
   Button,
   ErrorState,
   Field,
@@ -52,6 +57,7 @@ export function CompleteWorkOrderModal({
   const [quantity, setQuantity] = useState('1');
   const [materialError, setMaterialError] = useState<string | null>(null);
   const [lines, setLines] = useState<MaterialLine[]>([]);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -62,6 +68,7 @@ export function CompleteWorkOrderModal({
     setQuantity('1');
     setMaterialError(null);
     setLines([]);
+    setSubmitError(null);
     setSaving(false);
   }, [open]);
 
@@ -164,6 +171,7 @@ export function CompleteWorkOrderModal({
     }
 
     setSaving(true);
+    setSubmitError(null);
     try {
       await http.post<WorkOrder>('/work-orders/' + encodeURIComponent(workOrderId) + '/complete', {
         report: report.trim(),
@@ -176,8 +184,19 @@ export function CompleteWorkOrderModal({
       onCompleted();
       onClose();
     } catch (error) {
-      const message =
-        error instanceof ApiError ? error.message : 'Не удалось завершить заявку.';
+      const message = describeApiError(error, 'Не удалось завершить заявку.');
+      const details = extractFieldErrors(error instanceof ApiError ? error.details : undefined);
+      const reportMessage = pickFieldError(details, 'report');
+      const materialMessage = pickFieldError(
+        details,
+        'materials',
+        'materialId',
+        'material_id',
+        'quantity',
+      );
+      if (reportMessage) setReportError(reportMessage);
+      if (materialMessage) setMaterialError(materialMessage);
+      setSubmitError(message);
       toast.error(message);
     } finally {
       setSaving(false);
@@ -211,6 +230,12 @@ export function CompleteWorkOrderModal({
           Заявка <span className="mono">{workOrderNumber}</span>. Укажите отчёт о работах и
           списанные материалы.
         </p>
+
+        {submitError ? (
+          <div className="wo-create__alert" role="alert">
+            {submitError}
+          </div>
+        ) : null}
 
         <Field
           label="Отчёт о работах"

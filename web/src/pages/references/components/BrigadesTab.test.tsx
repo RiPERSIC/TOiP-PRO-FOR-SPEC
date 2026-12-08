@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BrigadesTab } from './BrigadesTab';
 const mocks = vi.hoisted(() => ({ put: vi.fn(), refresh: vi.fn(), role: 'admin' }));
-vi.mock('../../../api/client', () => ({ http: { put: mocks.put } }));
+vi.mock('../../../api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../api/client')>();
+  return { ...actual, http: { ...actual.http, put: mocks.put } };
+});
 vi.mock('../../../store/auth', () => ({ useAuth: () => ({ user: { role: mocks.role } }) }));
 vi.mock('../../../hooks/useApiQuery', () => ({ useApiQuery: () => ({
   data: [{ id: 'crew-1', code: 'БР-01', name: 'Механики', specialization: 'Ремонт', isActive: true, activeOrders: 1,

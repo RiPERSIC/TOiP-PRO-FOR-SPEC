@@ -18,6 +18,7 @@ import WorkOrderDetailPage from './pages/workorders/WorkOrderDetailPage';
 import WorkOrdersPage from './pages/workorders/WorkOrdersPage';
 import { ROUTES } from './routes';
 import { AuthProvider, useAuth } from './store/auth';
+import { ServerEventsProvider } from './store/serverEvents';
 import type { UserRole } from './types';
 
 const ANALYTICS_ROLES: UserRole[] = ['admin', 'manager', 'engineer'];
@@ -175,9 +176,11 @@ export default function App() {
     <ErrorBoundary>
       <BrowserRouter>
         <AuthProvider>
-          <ToastProvider>
-            <AppRoutes />
-          </ToastProvider>
+          <ServerEventsProvider>
+            <ToastProvider>
+              <AppRoutes />
+            </ToastProvider>
+          </ServerEventsProvider>
         </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>

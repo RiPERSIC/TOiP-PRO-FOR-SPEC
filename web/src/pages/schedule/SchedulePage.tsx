@@ -22,7 +22,8 @@ import {
   IconTrash,
   IconX,
 } from '../../components/ui/icons';
-import { ApiError, http } from '../../api/client';
+import { http } from '../../api/client';
+import { describeApiError } from '../../api/errors';
 import { useApiPagedQuery, useApiQuery } from '../../hooks/useApiQuery';
 import { ROUTES } from '../../routes';
 import { useAuth } from '../../store/auth';
@@ -50,7 +51,7 @@ const STATUS_OPTIONS = (Object.keys(SCHEDULE_STATUS_LABELS) as ScheduleStatus[])
 const REQUESTABLE_STATUSES: ScheduleStatus[] = ['planned', 'assigned', 'overdue'];
 
 function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof ApiError ? error.message : fallback;
+  return describeApiError(error, fallback);
 }
 
 function plannedDateClass(entry: ScheduleRow): string {

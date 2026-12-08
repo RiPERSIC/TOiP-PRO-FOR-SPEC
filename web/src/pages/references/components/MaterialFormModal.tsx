@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ApiError, http } from '../../../api/client';
 import {
+  describeApiError,
+  extractFieldErrors,
+  pickFieldError,
+} from '../../../api/errors';
+import {
   Button,
   Field,
   Input,
@@ -19,12 +24,32 @@ interface MaterialFormModalProps {
 }
 
 interface FormErrors {
+  code?: string;
   name?: string;
   unit?: string;
   quantity?: string;
   minQuantity?: string;
   price?: string;
   storagePlace?: string;
+  supplier?: string;
+}
+
+function serverFieldErrors(error: unknown): FormErrors {
+  const details = extractFieldErrors(error instanceof ApiError ? error.details : undefined);
+  const next: FormErrors = {};
+  const take = (field: keyof FormErrors, ...names: string[]) => {
+    const message = pickFieldError(details, ...names);
+    if (message) next[field] = message;
+  };
+  take('code', 'code');
+  take('name', 'name');
+  take('unit', 'unit');
+  take('quantity', 'quantity');
+  take('minQuantity', 'minQuantity', 'min_quantity');
+  take('price', 'price');
+  take('storagePlace', 'storagePlace', 'storage_place', 'location');
+  take('supplier', 'supplier');
+  return next;
 }
 
 function parseNumber(value: string): number {
@@ -120,7 +145,8 @@ export function MaterialFormModal({
       );
       onClose();
     } catch (caught) {
-      const message = caught instanceof ApiError ? caught.message : 'Не удалось сохранить материал.';
+      const message = describeApiError(caught, 'Не удалось сохранить материал.');
+      setErrors((current) => ({ ...current, ...serverFieldErrors(caught) }));
       setSubmitError(message);
       toast.error(message);
     } finally {
@@ -148,8 +174,20 @@ export function MaterialFormModal({
     >
       <form id="material-form" className="ref-form" onSubmit={handleSubmit} noValidate>
         <div className="ref-form__grid">
-          <Field label="Код" htmlFor="material-code" hint={isEdit ? undefined : 'Присваивается автоматически'}>
-            <Input id="material-code" value={item?.code ?? ''} placeholder="М-…" disabled readOnly />
+          <Field
+            label="Код"
+            htmlFor="material-code"
+            hint={isEdit ? undefined : 'Присваивается автоматически'}
+            error={errors.code}
+          >
+            <Input
+              id="material-code"
+              value={item?.code ?? ''}
+              placeholder="М-…"
+              disabled
+              readOnly
+              invalid={Boolean(errors.code)}
+            />
           </Field>
           <Field label="Единица измерения" htmlFor="material-unit" required error={errors.unit}>
             <Input
@@ -216,12 +254,13 @@ export function MaterialFormModal({
             />
           </Field>
 
-          <Field label="Поставщик" htmlFor="material-supplier" className="ref-form__full">
+          <Field label="Поставщик" htmlFor="material-supplier" className="ref-form__full" error={errors.supplier}>
             <Input
               id="material-supplier"
               value={supplier}
               onChange={(event) => setSupplier(event.target.value)}
               placeholder="Необязательно"
+              invalid={Boolean(errors.supplier)}
             />
           </Field>
         </div>

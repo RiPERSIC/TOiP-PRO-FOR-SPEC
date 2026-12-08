@@ -6,7 +6,7 @@ Load-ServerEnvironment
 Start-Database $settings
 
 if (-not $SkipBackend) {
-    Write-Host '== Тесты C# API (54) ==' -ForegroundColor Cyan
+    Write-Host '== Тесты C# API (77) ==' -ForegroundColor Cyan
     $target = Get-CSharpConnection 'toir_test_csharp'
     Initialize-CSharpDatabase $settings $target
     $previousTestUrl = $env:TEST_DATABASE_URL
@@ -19,12 +19,12 @@ if (-not $SkipBackend) {
 }
 
 if (-not $SkipDesktop) {
-    Write-Host '== Тесты Avalonia desktop (48) ==' -ForegroundColor Cyan
+    Write-Host '== Тесты Avalonia desktop (114) ==' -ForegroundColor Cyan
     Invoke-Checked $settings.dotnet @('test', (Join-Path $DesktopDirectory 'Toir.Prof.Desktop.sln'), '-c', 'Release')
 }
 
 if (-not $SkipWeb) {
-    Write-Host '== Тесты web (76) ==' -ForegroundColor Cyan
+    Write-Host '== Тесты web (110) ==' -ForegroundColor Cyan
     $npm = Get-Command npm.cmd -ErrorAction SilentlyContinue
     if (-not $npm) { throw 'Не найден npm. Установите Node.js 20 или новее.' }
     Push-Location -LiteralPath $WebDirectory

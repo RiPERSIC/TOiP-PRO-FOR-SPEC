@@ -6,86 +6,209 @@
         Title="ТОиР-Проф — рабочее место мастера"
         Width="1320" Height="840"
         MinWidth="1120" MinHeight="700"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        PointerMoved="OnPointerMoved"
+        PointerPressed="OnPointerPressed"
+        KeyDown="OnWindowKeyDown">
 
-  <Grid ColumnDefinitions="252,*">
-    <Border Background="{StaticResource SidebarBrush}">
-      <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="16,22,16,18">
-        <StackPanel Spacing="3">
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <Border Width="34" Height="34" CornerRadius="8" Background="#C9A227">
-              <TextBlock Text="Т" Foreground="#142C3F" FontWeight="Bold" FontSize="18"
-                         HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="ТОиР-Проф" Foreground="White" FontSize="18" FontWeight="Bold" />
-              <TextBlock Text="рабочее место" Foreground="{StaticResource SidebarMutedBrush}" FontSize="11" />
+  <Grid>
+    <Grid ColumnDefinitions="252,*">
+      <Border Background="{StaticResource SidebarBrush}">
+        <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="16,22,16,18">
+          <StackPanel Spacing="3">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Border Width="34" Height="34" CornerRadius="8" Background="#C9A227">
+                <TextBlock Text="Т" Foreground="#142C3F" FontWeight="Bold" FontSize="18"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="ТОиР-Проф" Foreground="White" FontSize="18" FontWeight="Bold" />
+                <TextBlock Text="рабочее место" Foreground="{StaticResource SidebarMutedBrush}" FontSize="11" />
+              </StackPanel>
             </StackPanel>
           </StackPanel>
-        </StackPanel>
 
-        <Border Grid.Row="1" Background="{StaticResource SidebarHoverBrush}" CornerRadius="10" Padding="12" Margin="0,20,0,14">
-          <Grid ColumnDefinitions="Auto,*">
-            <Border Width="38" Height="38" CornerRadius="19" Background="#2E5570">
-              <TextBlock Text="{Binding Initials}" Foreground="White" FontWeight="SemiBold"
-                         HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="1" VerticalAlignment="Center">
-              <TextBlock Text="{Binding UserName}" Foreground="White" FontSize="13" FontWeight="SemiBold"
-                         TextTrimming="CharacterEllipsis" />
-              <TextBlock Text="{Binding RoleLabel}" Foreground="{StaticResource SidebarMutedBrush}" FontSize="11" />
-              <TextBlock Text="{Binding WorkshopLabel}" Foreground="{StaticResource SidebarMutedBrush}" FontSize="11"
-                         TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-          </Grid>
-        </Border>
-
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-          <ItemsControl ItemsSource="{Binding MenuItems}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:MenuItemViewModel">
-                <Button Classes="nav" Classes.selected="{Binding IsSelected}"
-                        IsVisible="{Binding IsVisible}"
-                        Command="{Binding OpenCommand}"
-                        Content="{Binding Label}"
-                        Margin="0,1" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
-
-        <StackPanel Grid.Row="3" Spacing="8" Margin="0,14,0,0">
-          <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding IsBusy}" />
-          <Button Classes="nav" Command="{Binding LogoutCommand}" Content="Выйти из системы" />
-          <TextBlock Text="{Binding AppVersion, StringFormat='Версия {0}'}" Foreground="{StaticResource SidebarMutedBrush}"
-                     FontSize="10" Margin="16,0,0,0" />
-        </StackPanel>
-      </Grid>
-    </Border>
-
-    <Grid Grid.Column="1" RowDefinitions="64,Auto,*">
-      <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}"
-              BorderThickness="0,0,0,1" Padding="26,0">
-        <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
-          <TextBlock Text="{Binding PageTitle}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
-          <Border Grid.Column="1" Classes="pill" Margin="12,0" VerticalAlignment="Center"
-                  Background="{StaticResource SurfaceAltBrush}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Border Width="7" Height="7" CornerRadius="4" VerticalAlignment="Center"
-                      Background="{Binding ConnectionBrush}" />
-              <TextBlock Text="{Binding ConnectionLabel}" FontSize="11" Foreground="{StaticResource MutedBrush}" />
-            </StackPanel>
+          <Border Grid.Row="1" Background="{StaticResource SidebarHoverBrush}" CornerRadius="10" Padding="12" Margin="0,20,0,14">
+            <Grid ColumnDefinitions="Auto,*">
+              <Border Width="38" Height="38" CornerRadius="19" Background="#2E5570">
+                <TextBlock Text="{Binding Initials}" Foreground="White" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding UserName}" Foreground="White" FontSize="13" FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding RoleLabel}" Foreground="{StaticResource SidebarMutedBrush}" FontSize="11" />
+                <TextBlock Text="{Binding WorkshopLabel}" Foreground="{StaticResource SidebarMutedBrush}" FontSize="11"
+                           TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </Grid>
           </Border>
-          <Button Grid.Column="2" Classes="ghost" Command="{Binding RefreshCommand}" Content="Обновить" />
+
+          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding MenuItems}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MenuItemViewModel">
+                  <Button Classes="nav" Classes.selected="{Binding IsSelected}"
+                          IsVisible="{Binding IsVisible}"
+                          Command="{Binding OpenCommand}"
+                          Content="{Binding Label}"
+                          Margin="0,1" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+
+          <StackPanel Grid.Row="3" Spacing="8" Margin="0,14,0,0">
+            <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding IsBusy}" />
+            <Button Classes="nav" Command="{Binding LogoutCommand}" Content="Выйти из системы" />
+            <TextBlock Text="{Binding AppVersion, StringFormat='Версия {0}'}" Foreground="{StaticResource SidebarMutedBrush}"
+                       FontSize="10" Margin="16,0,0,0" />
+          </StackPanel>
         </Grid>
       </Border>
 
-      <Border Grid.Row="1" IsVisible="{Binding HasError}" Background="{StaticResource DangerSoftBrush}"
-              Padding="26,9" BorderBrush="#F4B8B3" BorderThickness="0,0,0,1">
-        <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource DangerBrush}" FontSize="12" />
-      </Border>
+      <Grid Grid.Column="1" RowDefinitions="64,Auto,*">
+        <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderSoftBrush}"
+                BorderThickness="0,0,0,1" Padding="26,0">
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" VerticalAlignment="Center">
+            <StackPanel VerticalAlignment="Center" Spacing="1">
+              <TextBlock Text="{Binding PageTitle}" FontSize="19" FontWeight="SemiBold" />
+              <ItemsControl ItemsSource="{Binding Breadcrumbs}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="5" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:BreadcrumbItem">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                      <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="SemiBold"
+                                 Foreground="{StaticResource InkBrush}" IsVisible="{Binding IsCurrent}" />
+                      <TextBlock Text="{Binding Label}" FontSize="11"
+                                 Foreground="{StaticResource MutedBrush}" IsVisible="{Binding !IsCurrent}" />
+                      <TextBlock Text="›" FontSize="11" Foreground="{StaticResource FaintBrush}"
+                                 IsVisible="{Binding !IsCurrent}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
 
-      <ContentControl Grid.Row="2" Content="{Binding CurrentPage}" Margin="26,20,26,22" />
+            <Border Grid.Column="1" Classes="pill" Margin="12,0" VerticalAlignment="Center"
+                    Background="{StaticResource SurfaceAltBrush}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border Width="7" Height="7" CornerRadius="4" VerticalAlignment="Center"
+                        Background="{Binding ConnectionBrush}" />
+                <TextBlock Text="{Binding ConnectionLabel}" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+              </StackPanel>
+            </Border>
+
+            <Button Grid.Column="2" Classes="ghost" Margin="0,0,6,0"
+                    Command="{Binding OpenNotificationsCommand}" ToolTip.Tip="Уведомления">
+              <Grid Width="26" Height="24">
+                <Path Width="19" Height="19" Stretch="Uniform"
+                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                      Fill="{StaticResource MutedBrush}"
+                      Data="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2Zm6-6v-5a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1Z" />
+                <Border IsVisible="{Binding HasUnreadNotifications}" Background="{StaticResource DangerBrush}"
+                        CornerRadius="9" MinWidth="18" Height="18" Padding="4,0"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-6,0">
+                  <TextBlock Text="{Binding UnreadLabel}" Foreground="White" FontSize="9"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+              </Grid>
+            </Button>
+
+            <Button Grid.Column="3" Classes="ghost" Command="{Binding RefreshCommand}" Content="Обновить" Margin="0,0,8,0" />
+
+            <Button Grid.Column="4" x:Name="ProfileButton" Classes="ghost" Padding="6"
+                    Command="{Binding ToggleProfileMenuCommand}" ToolTip.Tip="Меню профиля">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Border Width="30" Height="30" CornerRadius="15" Background="{StaticResource AccentBrush}">
+                  <TextBlock Text="{Binding Initials}" Foreground="White" FontSize="12" FontWeight="SemiBold"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel VerticalAlignment="Center" Spacing="0" MaxWidth="150">
+                  <TextBlock Text="{Binding UserName}" FontSize="12" FontWeight="SemiBold"
+                             TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding RoleLabel}" FontSize="10" Foreground="{StaticResource MutedBrush}" />
+                </StackPanel>
+              </StackPanel>
+            </Button>
+
+            <Popup Grid.Column="4" IsOpen="{Binding IsProfileMenuOpen, Mode=TwoWay}"
+                   PlacementTarget="{Binding #ProfileButton}" Placement="BottomEdgeAlignedRight"
+                   IsLightDismissEnabled="True" HorizontalOffset="0" VerticalOffset="6">
+              <Border Classes="card" Padding="8" Width="210">
+                <StackPanel Spacing="2">
+                  <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                          Content="Мой профиль" Command="{Binding OpenProfileCommand}" />
+                  <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                          Content="Настройки" Command="{Binding OpenSettingsCommand}" />
+                  <Border Classes="separator" Margin="4,4" />
+                  <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                          Foreground="{StaticResource DangerBrush}" Content="Выход"
+                          Command="{Binding LogoutCommand}" />
+                </StackPanel>
+              </Border>
+            </Popup>
+
+            <ProgressBar Grid.ColumnSpan="5" IsIndeterminate="True" Height="3" VerticalAlignment="Bottom"
+                         IsVisible="{Binding IsBusy}" Margin="-26,0" />
+          </Grid>
+        </Border>
+
+        <Border Grid.Row="1" IsVisible="{Binding HasError}" Background="{StaticResource DangerSoftBrush}"
+                Padding="26,8" BorderBrush="#F4B8B3" BorderThickness="0,0,0,1">
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <TextBlock Text="{Binding ErrorMessage}" Foreground="{StaticResource DangerBrush}" FontSize="12"
+                       VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="small" Content="Повторить" Margin="10,0,0,0"
+                    Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" />
+            <Button Grid.Column="2" Classes="small" Content="Отмена" Margin="8,0,0,0"
+                    Command="{Binding CancelRequestCommand}" IsVisible="{Binding IsBusy}" />
+          </Grid>
+        </Border>
+
+        <Grid Grid.Row="2">
+          <ContentControl Content="{Binding CurrentPage}" Margin="26,20,26,22" />
+
+          <Border IsVisible="{Binding IsToastVisible}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                  Margin="0,12,24,0" MaxWidth="460" CornerRadius="10" Padding="14,10"
+                  Background="{Binding ToastBrush}" BoxShadow="0 6 20 0 #33183B56" ZIndex="50">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{Binding ToastMessage}" Foreground="White" FontSize="12"
+                         TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0" />
+              <Button Grid.Column="1" Content="×" Foreground="White" Background="Transparent"
+                      BorderThickness="0" Padding="4,0" MinHeight="20" FontSize="16"
+                      Command="{Binding DismissToastCommand}" />
+            </Grid>
+          </Border>
+        </Grid>
+      </Grid>
     </Grid>
+
+    <Border IsVisible="{Binding IsLocked}" Background="#E6142C3F" ZIndex="200">
+      <Border Classes="card" Width="440" Padding="30" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="h2" Text="Рабочее место заблокировано" />
+          <TextBlock Classes="caption" Text="{Binding IdleTimeoutLabel}" />
+          <TextBlock Text="{Binding UserName}" FontWeight="SemiBold" Margin="0,4,0,0" />
+          <TextBlock Classes="caption" Text="Введите пароль, чтобы продолжить работу" />
+          <TextBox Text="{Binding UnlockPassword}" PasswordChar="●" Watermark="Пароль"
+                   IsEnabled="{Binding !IsUnlocking}" />
+          <Border IsVisible="{Binding HasUnlockError}" Background="{StaticResource DangerSoftBrush}"
+                  CornerRadius="8" Padding="10,7">
+            <TextBlock Text="{Binding UnlockError}" Foreground="{StaticResource DangerBrush}" FontSize="12" />
+          </Border>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,6,0,0">
+            <Button Content="Выйти" Command="{Binding CancelUnlockCommand}" />
+            <Button Classes="primary" Content="Разблокировать" Command="{Binding UnlockCommand}"
+                    IsEnabled="{Binding !IsUnlocking}" />
+          </StackPanel>
+          <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding IsUnlocking}" />
+        </StackPanel>
+      </Border>
+    </Border>
   </Grid>
 </Window>

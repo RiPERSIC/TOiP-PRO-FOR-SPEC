@@ -22,12 +22,12 @@
               <StackPanel Spacing="4" Margin="0,0,0,10">
                 <TextBlock Text="{Binding LabelText}" FontWeight="SemiBold" FontSize="12" />
                 <TextBox Text="{Binding Value}" Watermark="{Binding Placeholder}"
-                         IsVisible="{Binding IsTextLike}" />
+                         IsVisible="{Binding IsTextLike}" IsReadOnly="{Binding IsReadOnly}" />
                 <TextBox Text="{Binding Value}" Watermark="{Binding Placeholder}"
                          IsVisible="{Binding IsPassword}" PasswordChar="●" />
                 <TextBox Text="{Binding Value}" Watermark="{Binding Placeholder}"
                          IsVisible="{Binding IsMultiline}" AcceptsReturn="True" MinHeight="84"
-                         TextWrapping="Wrap" />
+                         TextWrapping="Wrap" IsReadOnly="{Binding IsReadOnly}" />
                 <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedOption}"
                           HorizontalAlignment="Stretch" IsVisible="{Binding IsChoice}">
                   <ComboBox.ItemTemplate>

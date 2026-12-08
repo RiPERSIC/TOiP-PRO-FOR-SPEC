@@ -118,37 +118,82 @@
         </Border>
       </Grid>
 
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="h2" Text="Последние заявки" />
-            <Button Grid.Column="1" Classes="ghost small" Content="Все заявки"
-                    Command="{Binding OpenOrdersCommand}" />
-          </Grid>
-          <ItemsControl ItemsSource="{Binding RecentOrders}" x:CompileBindings="False">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                        Padding="8,7" Margin="0,1"
-                        Command="{Binding $parent[UserControl].DataContext.OpenOrderCommand}"
-                        CommandParameter="{Binding}">
-                  <Grid ColumnDefinitions="120,*,130,120,110">
-                    <TextBlock Text="{Binding Number}" FontWeight="SemiBold" FontSize="12" />
-                    <TextBlock Grid.Column="1" Text="{Binding EquipmentLabel}" FontSize="12"
-                               TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="2" Text="{Binding StatusLabel}" FontSize="12"
-                               Foreground="{StaticResource AccentBrush}" />
-                    <TextBlock Grid.Column="3" Text="{Binding PriorityLabel}" FontSize="12" />
-                    <TextBlock Grid.Column="4" Text="{Binding PlannedEnd, StringFormat='{}{0:dd.MM HH:mm}'}"
-                               FontSize="12" Foreground="{StaticResource MutedBrush}" />
-                  </Grid>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <TextBlock Classes="caption" Text="Заявок пока нет" IsVisible="{Binding !HasRecentOrders}" />
-        </StackPanel>
-      </Border>
+      <Grid ColumnDefinitions="1.55*,1*" ColumnSpacing="16">
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="h2" Text="Заявки в работе" />
+              <Button Grid.Column="1" Classes="ghost small" Content="Все заявки"
+                      Command="{Binding OpenOrdersCommand}" />
+            </Grid>
+            <Grid ColumnDefinitions="90,*,110,120,80,100" Margin="8,0">
+              <TextBlock Classes="caption" Text="№" />
+              <TextBlock Grid.Column="1" Classes="caption" Text="Оборудование" />
+              <TextBlock Grid.Column="2" Classes="caption" Text="Приоритет" />
+              <TextBlock Grid.Column="3" Classes="caption" Text="Статус" />
+              <TextBlock Grid.Column="4" Classes="caption" Text="Бригада" />
+              <TextBlock Grid.Column="5" Classes="caption" Text="Начало" />
+            </Grid>
+            <ItemsControl ItemsSource="{Binding ActiveOrders}" x:CompileBindings="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Padding="8,6" Margin="0,1"
+                          Command="{Binding $parent[UserControl].DataContext.OpenOrderCommand}"
+                          CommandParameter="{Binding}">
+                    <Grid ColumnDefinitions="90,*,110,120,80,100">
+                      <TextBlock Text="{Binding Number}" FontWeight="SemiBold" FontSize="12" />
+                      <TextBlock Grid.Column="1" Text="{Binding EquipmentLabel}" FontSize="12"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="2" Text="{Binding PriorityLabel}" FontSize="12" />
+                      <TextBlock Grid.Column="3" Text="{Binding StatusLabel}" FontSize="12"
+                                 Foreground="{StaticResource AccentBrush}" />
+                      <TextBlock Grid.Column="4" Text="{Binding BrigadeLabel}" FontSize="12" />
+                      <TextBlock Grid.Column="5" Text="{Binding StartLabel}" FontSize="11"
+                                 Foreground="{StaticResource MutedBrush}" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="caption" Text="Активных заявок нет" IsVisible="{Binding !HasActiveOrders}" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Classes="card">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="h2" Text="Предстоящие ТО" />
+              <Button Grid.Column="1" Classes="ghost small" Content="График"
+                      Command="{Binding OpenScheduleCommand}" />
+            </Grid>
+            <TextBlock Classes="caption" Text="Ближайшие 7 дней; просроченные выделены красным" />
+            <ItemsControl ItemsSource="{Binding Upcoming}" x:CompileBindings="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Classes="ghost small" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Padding="8,6" Margin="0,1"
+                          Background="{Binding RowBackground}"
+                          Command="{Binding $parent[UserControl].DataContext.OpenUpcomingCommand}"
+                          CommandParameter="{Binding}">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="1">
+                        <TextBlock Text="{Binding EquipmentLabel}" FontSize="12" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding MaintenanceTypeName}" FontSize="11"
+                                   Foreground="{StaticResource MutedBrush}" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding PlannedDate, StringFormat='{}{0:dd.MM}'}"
+                                 FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="caption" Text="Запланированных ТО нет" IsVisible="{Binding !HasUpcoming}" />
+          </StackPanel>
+        </Border>
+      </Grid>
 
     </StackPanel>
   </ScrollViewer>

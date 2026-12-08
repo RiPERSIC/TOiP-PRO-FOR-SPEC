@@ -5,7 +5,7 @@
              x:Class="Toir.Prof.Desktop.Views.WorkOrdersView"
              x:DataType="vm:WorkOrdersViewModel">
 
-  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
 
     <Border Classes="card flat" Padding="14">
       <WrapPanel ItemWidth="NaN" Orientation="Horizontal">
@@ -63,7 +63,17 @@
       </WrapPanel>
     </Border>
 
-    <DataGrid Grid.Row="1"
+    <Border Grid.Row="1" IsVisible="{Binding HasPending}" Background="{StaticResource WarningSoftBrush}"
+            CornerRadius="8" Padding="12,8">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Text="{Binding PendingLabel}" FontSize="12" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="small" Content="Отправить" Command="{Binding SendPendingCommand}" />
+        <Button Grid.Column="2" Classes="ghost small" Content="Скрыть" Command="{Binding DismissPendingCommand}"
+                Margin="6,0,0,0" />
+      </Grid>
+    </Border>
+
+    <DataGrid Grid.Row="2"
               ItemsSource="{Binding Orders}"
               AutoGenerateColumns="False"
               IsReadOnly="True"
@@ -85,7 +95,7 @@
       </DataGrid.Columns>
     </DataGrid>
 
-    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" Margin="2,0">
+    <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto" Margin="2,0">
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Classes="small" Content="← Назад" Command="{Binding PreviousPageCommand}"
                 IsEnabled="{Binding HasPrevious}" />
@@ -96,7 +106,7 @@
       <TextBlock Grid.Column="2" Text="{Binding TotalLabel}" VerticalAlignment="Center" Classes="muted" />
     </Grid>
 
-    <Border Grid.Row="1" Background="{StaticResource SurfaceBrush}" IsVisible="{Binding IsEmpty}"
+    <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}" IsVisible="{Binding IsEmpty}"
             CornerRadius="10" Padding="24" VerticalAlignment="Center" HorizontalAlignment="Center">
       <TextBlock Classes="muted" Text="Заявки не найдены. Измените фильтры и повторите поиск." />
     </Border>

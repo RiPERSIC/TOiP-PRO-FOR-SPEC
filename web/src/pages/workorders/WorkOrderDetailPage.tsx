@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, http } from '../../api/client';
+import { http } from '../../api/client';
+import { describeApiError } from '../../api/errors';
 import {
   Badge,
   Button,
@@ -142,9 +143,7 @@ export default function WorkOrderDetailPage() {
       );
       detail.refresh();
     } catch (error) {
-      const message =
-        error instanceof ApiError ? error.message : 'Не удалось изменить статус заявки.';
-      toast.error(message);
+      toast.error(describeApiError(error, 'Не удалось изменить статус заявки.'));
     } finally {
       setPendingAction(null);
     }
@@ -159,9 +158,7 @@ export default function WorkOrderDetailPage() {
       setCloseOpen(false);
       detail.refresh();
     } catch (error) {
-      const message =
-        error instanceof ApiError ? error.message : 'Не удалось закрыть заявку.';
-      toast.error(message);
+      toast.error(describeApiError(error, 'Не удалось закрыть заявку.'));
     } finally {
       setPendingAction(null);
     }
@@ -176,9 +173,7 @@ export default function WorkOrderDetailPage() {
       setCancelOpen(false);
       detail.refresh();
     } catch (error) {
-      const message =
-        error instanceof ApiError ? error.message : 'Не удалось отменить заявку.';
-      toast.error(message);
+      toast.error(describeApiError(error, 'Не удалось отменить заявку.'));
     } finally {
       setPendingAction(null);
     }

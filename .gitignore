@@ -37,8 +37,20 @@ Thumbs.db
 .idea/
 
 # C# desktop client
-desktop-csharp/**/bin/
-desktop-csharp/**/obj/
-desktop-csharp/**/TestResults/
-desktop-csharp/**/.vs/
-desktop-csharp/**/*.user
+desktop/**/bin/
+desktop/**/obj/
+desktop/**/TestResults/
+desktop/**/.vs/
+desktop/**/*.user
+
+# C# backend
+backend/**/bin/
+backend/**/obj/
+backend/**/TestResults/
+backend/**/.vs/
+backend/**/*.user
+
+# Android build output и локальные настройки SDK
+android/.gradle/
+android/local.properties
+android/app/build/

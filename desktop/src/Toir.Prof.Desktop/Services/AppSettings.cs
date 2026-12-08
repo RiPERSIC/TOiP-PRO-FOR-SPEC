@@ -5,7 +5,7 @@ namespace Toir.Prof.Desktop.Services;
 
 public sealed class AppSettings
 {
-    public const string DefaultBaseUrl = "http://127.0.0.1:8000/api/v1";
+    public const string DefaultBaseUrl = "http://127.0.0.1:5188/api/v1";
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
@@ -88,7 +88,7 @@ public sealed class AppSettings
         if (text.IndexOfAny(['@', '#', '?', '\\', '"']) >= 0)
             throw new FormatException("Адрес API содержит недопустимые символы");
         if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Host.Length == 0)
-            throw new FormatException("Укажите полный адрес API, например http://localhost:8000/api/v1");
+            throw new FormatException("Укажите полный адрес API, например http://localhost:5188/api/v1");
         if (uri.Scheme is not ("http" or "https"))
             throw new FormatException("Поддерживаются только http:// и https://");
         if (!string.IsNullOrEmpty(uri.UserInfo))

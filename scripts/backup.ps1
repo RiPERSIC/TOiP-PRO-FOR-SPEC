@@ -1,15 +1,19 @@
-﻿param([string]$OutputDirectory='')
+﻿param([string]$OutputDirectory = '')
 . (Join-Path $PSScriptRoot 'common.ps1')
-$settings=Read-Settings
+$settings = Read-Settings
 Load-ServerEnvironment
-if(-not $OutputDirectory){$OutputDirectory=Join-Path $ProjectRoot 'backups'}
+$target = Get-CSharpConnection 'toir_csharp'
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $ProjectRoot 'backups' }
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
-$databaseUri=[Uri]$env:DATABASE_URL
-$credentials=$databaseUri.UserInfo.Split(':',2)
-$previousPgPassword=$env:PGPASSWORD
-try{
-    $env:PGPASSWORD=[Uri]::UnescapeDataString($credentials[1])
-    $target=Join-Path $OutputDirectory ('toir-'+[DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff')+'.dump')
-    Invoke-Checked (Join-Path $settings.pgBin 'pg_dump.exe') @('-h',$databaseUri.Host,'-p',"$($databaseUri.Port)",'-U',[Uri]::UnescapeDataString($credentials[0]),'-d',$databaseUri.AbsolutePath.TrimStart('/'),'-Fc','-f',$target)
-    Write-Host "Резервная копия создана: $target"
-}finally{$env:PGPASSWORD=$previousPgPassword}
+$previousPgPassword = $env:PGPASSWORD
+try {
+    $env:PGPASSWORD = $target.Password
+    $file = Join-Path $OutputDirectory ('toir_csharp-' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff') + '.dump')
+    Invoke-Checked (Join-Path $settings.pgBin 'pg_dump.exe') @(
+        '-h', $target.Host, '-p', "$($target.Port)", '-U', $target.Username,
+        '-d', $target.Database, '-Fc', '-f', $file
+    )
+    Write-Host "Резервная копия создана: $file"
+} finally {
+    $env:PGPASSWORD = $previousPgPassword
+}

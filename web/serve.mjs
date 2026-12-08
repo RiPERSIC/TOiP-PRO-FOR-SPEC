@@ -11,7 +11,7 @@ function option(name, fallback) {
 }
 const host = option('--host', '127.0.0.1');
 const port = Number(option('--port', '5173'));
-const apiPort = Number(option('--api-port', '8000'));
+const apiPort = Number(option('--api-port', '5188'));
 if (![port, apiPort].every(value => Number.isInteger(value) && value > 0 && value < 65536)) {
   throw new Error('Invalid server port');
 }

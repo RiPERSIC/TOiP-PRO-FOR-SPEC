@@ -72,8 +72,8 @@ web/
 `http://127.0.0.1:5188`.
 
 ```powershell
-# из корня репозитория — поднять C# API (см. toir-prof-csharp/README.md)
-.\start.cmd -WithCSharp
+# из корня репозитория — поднять C# API (см. backend/README.md)
+.\start.cmd
 # затем из web/
 npm run dev
 ```
@@ -92,12 +92,11 @@ VITE_PROXY_TARGET=http://127.0.0.1:5188
 VITE_API_URL=http://127.0.0.1:5188/api/v1
 ```
 
-Совместимость с Python-бэкендом из `toir-prof-backend/` сохранена: укажите
-`VITE_PROXY_TARGET=http://127.0.0.1:8000` (или `VITE_API_URL` с его адресом).
-Пример конфигурации — `web/.env.example`.
+Веб-клиент работает только с C# API из `backend/`. Прежний Python-бэкенд
+перенесён в архив и не поддерживается.
 
 - Веб-клиент: `http://localhost:5173`.
-- C# API: `http://127.0.0.1:5188/api/v1`; Python API: `http://127.0.0.1:8000/api/v1`.
+- C# API: `http://127.0.0.1:5188/api/v1`.
 - Детальные карточки используют `GET /maintenance-types/{id}` и `GET /maintenance-schedule/{id}`; списки и остальные CRUD-маршруты совпадают с контрактом.
 - Временная ссылка на файл (`POST /export/report`) возвращает относительный путь с `/api` или `/api/v1`; клиент присоединяет его к origin API, а не к origin веб-приложения.
 - Файл по ссылке отдаётся как `binary`; веб-клиент скачивает его через `fetch` → `Blob`, поэтому попап-блокировка не мешает загрузке.

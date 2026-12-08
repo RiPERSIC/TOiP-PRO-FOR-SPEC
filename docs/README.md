@@ -7,10 +7,12 @@
 
 | Документ | Назначение |
 |---|---|
-| [Корневой README](../README.md) | запуск, проверки, развёртывание, диагностика |
-| [README backend](../toir-prof-backend/README.md) | API, роли, бизнес-правила, Docker |
-| [README web](../web/README.md) | экранные формы, mock/real, печать и экспорт |
-| [README database](../database/README.md) | дампы, восстановление, параметры кластера |
+| [Корневой README](../README.md) | запуск, сборка, тесты, диагностика |
+| [README backend](../backend/README.md) | C# API, роли, бизнес-правила |
+| [README web](../web/README.md) | экранные формы, режимы, печать и экспорт |
+| [README desktop](../desktop/README.md) | Avalonia-десктоп мастера |
+| [README android](../android/README.md) | Android-клиент бригады |
+| [Архив Python-бэкенда](archive/python-backend/) | прежняя FastAPI-реализация и SQL-дампы |
 
 ## Требования
 
@@ -26,15 +28,15 @@
   извлечённый текст.
 
 Соответствие реализации требованиям backend описано в
-[REQUIREMENTS.md](../toir-prof-backend/docs/REQUIREMENTS.md).
+[REQUIREMENTS.md](../backend/docs/REQUIREMENTS.md).
 
 ## Отчёты и результаты проверок
 
 - [Проверка печати и выгрузок](reports/print-check/README.md) — PDF, постраничные
   скриншоты, HTML-исходники и проверенные XLSX.
-- [Фактическая проверка backend](../toir-prof-backend/docs/VERIFICATION.md) —
+- [Фактическая проверка backend](../backend/docs/VERIFICATION.md) —
   прогон тестов, ограничения, среда проверки.
-- [Результаты тестов backend](../toir-prof-backend/docs/test-results.json) —
+- [Результаты тестов backend](../backend/docs/test-results.json) —
   машинно-читаемая сводка прошлого прогона.
 
 Актуальные команды проверки и ожидаемые результаты приведены в
@@ -55,12 +57,12 @@
 
 ### Backend
 
-- [Интеграция с реальным API](../toir-prof-backend/docs/INTEGRATION.md) —
+- [Интеграция с API](../backend/docs/INTEGRATION.md) —
   отличия от mock и правила подключения.
-- [База данных и бизнес-правила](../toir-prof-backend/docs/DATABASE.md).
-- [Локальный запуск без Docker](../toir-prof-backend/docs/LOCAL-WINDOWS.md).
-- [OpenAPI-схема](../toir-prof-backend/docs/openapi.json).
-- [Исходный API-контракт 1.0](../toir-prof-backend/docs/API-CONTRACT.original.md).
+- [База данных и бизнес-правила](../backend/docs/DATABASE.md).
+- [OpenAPI-схема](../backend/docs/openapi.json).
+- [Исходный API-контракт 1.0](../backend/docs/API-CONTRACT.original.md).
+- [Переключение с Python на C#](../backend/docs/SWITCH-FROM-PYTHON.md).
 
 ## Архив
 
@@ -71,7 +73,10 @@
 - [files.zip](archive/files.zip) — архив PDF с дашбордом, архитектурой и
   вайрфреймами;
 - [TOIR-Prof_Backend.zip](archive/TOIR-Prof_Backend.zip) — старый архивный
-  комплект backend, заменённый каталогом `toir-prof-backend/`.
+  комплект backend, заменённый C# API в `backend/`;
+- [python-backend/](archive/python-backend/) — прежний FastAPI-бэкенд, SQL и
+  Python-скрипты;
+- [windows-rust/](archive/windows-rust/) — прежний клиент мастера на Rust.
 
 ## Соглашения
 

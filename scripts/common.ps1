@@ -1,10 +1,11 @@
 ﻿$ErrorActionPreference = 'Stop'
 $ProjectRoot = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $RuntimeDirectory = Join-Path $ProjectRoot 'runtime'
-$BackendDirectory = Join-Path $ProjectRoot 'toir-prof-backend'
-$CSharpDirectory = Join-Path $ProjectRoot 'toir-prof-csharp'
-$DesktopDirectory = Join-Path $ProjectRoot 'desktop-csharp'
+$BackendDirectory = Join-Path $ProjectRoot 'backend'
+$DesktopDirectory = Join-Path $ProjectRoot 'desktop'
 $WebDirectory = Join-Path $ProjectRoot 'web'
+$AndroidDirectory = Join-Path $ProjectRoot 'android'
+$DistDirectory = Join-Path $ProjectRoot 'dist'
 $SettingsPath = Join-Path $RuntimeDirectory 'config.json'
 $StatePath = Join-Path $RuntimeDirectory 'processes.json'
 
@@ -43,45 +44,57 @@ function Find-PostgresBin {
     }
     return $null
 }
+function Install-PortablePostgres {
+    $archive = Join-Path $RuntimeDirectory 'postgresql-17.6-1-windows-x64-binaries.zip'
+    $postgresDirectory = Join-Path $RuntimeDirectory 'postgres'
+    $target = Join-Path $postgresDirectory 'pgsql'
+    $targetBinary = Join-Path $target 'bin\pg_ctl.exe'
+    if (Test-Path -LiteralPath $targetBinary) { return (Join-Path $target 'bin') }
+    New-Item -ItemType Directory -Path $postgresDirectory -Force | Out-Null
+    if (-not (Test-Path -LiteralPath $archive)) {
+        $partial = "$archive.partial"
+        Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
+        Write-Host 'Скачивание портативного PostgreSQL 17.6 (около 315 МБ)...'
+        $previousProtocol = [Net.ServicePointManager]::SecurityProtocol
+        $previousProgress = $ProgressPreference
+        try {
+            # На старых сборках Windows PowerShell 5.1 по умолчанию включён только TLS 1.0.
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            # Индикатор прогресса замедляет Invoke-WebRequest в PowerShell 5.1 в разы.
+            $ProgressPreference = 'SilentlyContinue'
+            Invoke-WebRequest -UseBasicParsing -Uri 'https://get.enterprisedb.com/postgresql/postgresql-17.6-1-windows-x64-binaries.zip' -OutFile $partial
+        } finally {
+            [Net.ServicePointManager]::SecurityProtocol = $previousProtocol
+            $ProgressPreference = $previousProgress
+        }
+        Move-Item -LiteralPath $partial -Destination $archive -Force
+    }
+    $staging = Join-Path $postgresDirectory ('pgsql.extract-' + [Guid]::NewGuid().ToString('N'))
+    try {
+        Write-Host 'Распаковка PostgreSQL...'
+        Expand-Archive -LiteralPath $archive -DestinationPath $staging -Force
+        $extracted = Join-Path $staging 'pgsql'
+        if (-not (Test-Path -LiteralPath (Join-Path $extracted 'bin\pg_ctl.exe'))) {
+            throw 'Архив PostgreSQL повреждён: не найден pgsql\bin\pg_ctl.exe.'
+        }
+        if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
+        Move-Item -LiteralPath $extracted -Destination $target
+    } finally {
+        Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    if (-not (Test-Path -LiteralPath $targetBinary)) { throw 'Не удалось распаковать портативный PostgreSQL.' }
+    return (Join-Path $target 'bin')
+}
+function Ensure-PostgresBin {
+    $pgBin = Find-PostgresBin
+    if ($pgBin) { return $pgBin }
+    return Install-PortablePostgres
+}
 function Find-NodeExecutable {
     $bundled = Join-Path $RuntimeDirectory 'node\node.exe'
     if (Test-Path -LiteralPath $bundled) { return $bundled }
     $command = Get-Command node.exe -ErrorAction SilentlyContinue
     if ($command) { return $command.Source }
-    return $null
-}
-function Find-PythonExecutable {
-    $candidates = New-Object System.Collections.Generic.List[string]
-    $roots = @((Join-Path $env:LOCALAPPDATA 'Programs\Python'), (Join-Path $env:ProgramFiles 'Python'))
-    foreach ($root in $roots) {
-        if (Test-Path -LiteralPath $root) {
-            Get-ChildItem -LiteralPath $root -Directory |
-                Sort-Object Name -Descending |
-                ForEach-Object { $candidates.Add((Join-Path $_.FullName 'python.exe')) }
-        }
-    }
-    Get-Command python.exe -All -ErrorAction SilentlyContinue | ForEach-Object {
-        if ($_.Source) { $candidates.Add($_.Source) }
-    }
-    $py = Get-Command py.exe -ErrorAction SilentlyContinue
-    if ($py) {
-        try {
-            $detected = (& $py.Source -3.13 -c "import sys; print(sys.executable)" 2>$null | Out-String).Trim()
-            if ($LASTEXITCODE -eq 0 -and $detected) { $candidates.Add($detected) }
-        } catch {}
-    }
-    $seen = @{}
-    foreach ($candidate in $candidates) {
-        if (-not $candidate) { continue }
-        $key = $candidate.ToLowerInvariant()
-        if ($seen.ContainsKey($key)) { continue }
-        $seen[$key] = $true
-        if (-not (Test-Path -LiteralPath $candidate)) { continue }
-        try {
-            $result = (& $candidate -c "import sys; print(1 if sys.version_info >= (3, 13) else 0)" 2>$null | Out-String).Trim()
-            if ($LASTEXITCODE -eq 0 -and $result -eq '1') { return $candidate }
-        } catch {}
-    }
     return $null
 }
 function Test-PostgresDataVersion([string]$PgBin) {
@@ -94,50 +107,12 @@ function Test-PostgresDataVersion([string]$PgBin) {
     if ($serverVersion -notmatch '(\d+)\.') { return $false }
     return ($Matches[1] -eq $dataMajor)
 }
-function Test-VenvPython([string]$Python) {
-    if (-not $Python -or -not (Test-Path -LiteralPath $Python)) { return $false }
-    try {
-        $prefix = (& $Python -c "import sys; print(sys.prefix)" 2>$null | Out-String).Trim()
-        return ($LASTEXITCODE -eq 0 -and $prefix)
-    } catch { return $false }
-}
-function Repair-VenvConfig([string]$VenvDirectory, [string]$SystemPython) {
-    $configPath = Join-Path $VenvDirectory 'pyvenv.cfg'
-    $venvPython = Join-Path $VenvDirectory 'Scripts\python.exe'
-    if (-not (Test-Path -LiteralPath $configPath) -or -not (Test-Path -LiteralPath $venvPython)) { return $false }
-    $oldVersion = $null
-    foreach ($line in Get-Content -LiteralPath $configPath) {
-        if ($line -match '^version\s*=\s*(\S+)') { $oldVersion = $Matches[1] }
-    }
-    try {
-        $systemVersion = (& $SystemPython -c "import sys; print(sys.version.split()[0])" 2>$null | Out-String).Trim()
-        $systemExe = (& $SystemPython -c "import sys; print(sys.executable)" 2>$null | Out-String).Trim()
-    } catch { return $false }
-    if (-not $systemVersion -or -not $systemExe) { return $false }
-    if ($oldVersion) {
-        $oldShort = (($oldVersion.Split('.') | Select-Object -First 2) -join '.')
-        $systemShort = (($systemVersion.Split('.') | Select-Object -First 2) -join '.')
-        if ($oldShort -ne $systemShort) { return $false }
-    }
-    @(
-        "home = $(Split-Path -Parent $systemExe)",
-        'include-system-site-packages = false',
-        "version = $systemVersion",
-        "executable = $systemExe",
-        "command = $systemExe -m venv $VenvDirectory"
-    ) | Set-Content -LiteralPath $configPath -Encoding ascii
-    return (Test-VenvPython $venvPython)
-}
 function Read-Settings {
     if (-not (Test-Path -LiteralPath $SettingsPath)) { throw 'Сначала запустите setup.cmd.' }
     $settings = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
-    $storedPython = Resolve-ProjectPath $settings.python
     $storedPgBin = Resolve-ProjectPath $settings.pgBin
     $storedNode = Resolve-ProjectPath $settings.node
-
-    $venvPython = Join-Path $BackendDirectory '.venv\Scripts\python.exe'
-    $python = $venvPython
-    if (-not (Test-Path -LiteralPath $python) -and $storedPython -and (Test-Path -LiteralPath $storedPython)) { $python = $storedPython }
+    $storedDotnet = Resolve-ProjectPath $settings.dotnet
 
     $pgBin = Find-PostgresBin
     if (-not $pgBin -and $storedPgBin -and (Test-Path -LiteralPath (Join-Path $storedPgBin 'pg_ctl.exe'))) { $pgBin = $storedPgBin }
@@ -145,21 +120,22 @@ function Read-Settings {
     $node = Find-NodeExecutable
     if (-not $node -and $storedNode -and (Test-Path -LiteralPath $storedNode)) { $node = $storedNode }
 
-    $settings | Add-Member -NotePropertyName python -NotePropertyValue $python -Force
+    $dotnet = Find-DotnetExecutable
+    if (-not $dotnet -and $storedDotnet -and (Test-Path -LiteralPath $storedDotnet)) { $dotnet = $storedDotnet }
+
     $settings | Add-Member -NotePropertyName pgBin -NotePropertyValue $pgBin -Force
     $settings | Add-Member -NotePropertyName node -NotePropertyValue $node -Force
+    $settings | Add-Member -NotePropertyName dotnet -NotePropertyValue $dotnet -Force
     if (-not $settings.webPort) { $settings | Add-Member -NotePropertyName webPort -NotePropertyValue 5173 -Force }
-    if (-not $settings.apiPort) { $settings | Add-Member -NotePropertyName apiPort -NotePropertyValue 8000 -Force }
+    if (-not $settings.apiPort) { $settings | Add-Member -NotePropertyName apiPort -NotePropertyValue 5188 -Force }
     if (-not $settings.databasePort) { $settings | Add-Member -NotePropertyName databasePort -NotePropertyValue 55432 -Force }
     $settings
 }
 function Test-ProjectEnvironment($Settings) {
     if (-not $Settings) { return $false }
-    if (-not $Settings.python -or -not (Test-Path -LiteralPath $Settings.python)) { return $false }
-    try {
-        & $Settings.python -c "import fastapi, uvicorn, psycopg" 2>$null | Out-Null
-        if ($LASTEXITCODE -ne 0) { return $false }
-    } catch { return $false }
+    if (-not $Settings.dotnet -or -not (Test-Path -LiteralPath $Settings.dotnet)) { return $false }
+    $sdk = & $Settings.dotnet --version 2>$null
+    if ($LASTEXITCODE -ne 0 -or [version]$sdk -lt [version]'10.0') { return $false }
     if (-not $Settings.pgBin -or -not (Test-Path -LiteralPath (Join-Path $Settings.pgBin 'pg_ctl.exe'))) { return $false }
     if (-not (Test-PostgresDataVersion $Settings.pgBin)) { return $false }
     if (-not $Settings.node -or -not (Test-Path -LiteralPath $Settings.node)) { return $false }
@@ -184,6 +160,54 @@ function Find-DotnetExecutable {
     $default = Join-Path $env:ProgramFiles 'dotnet\dotnet.exe'
     if (Test-Path -LiteralPath $default) { return $default }
     return $null
+}
+function Assert-DotNetSdk {
+    $dotnet = Find-DotnetExecutable
+    if (-not $dotnet) { throw 'Установите .NET SDK 10 или новее: https://dotnet.microsoft.com/download' }
+    $versions = @(& $dotnet --list-sdks 2>$null | ForEach-Object { ($_ -split ' ')[0] })
+    foreach ($version in $versions) {
+        try { if ([version]$version -ge [version]'10.0') { return $dotnet } } catch {}
+    }
+    throw 'Нужен .NET SDK 10 или новее. Установите SDK и повторите setup.cmd.'
+}
+function Find-Jdk25 {
+    $candidates = New-Object System.Collections.Generic.List[string]
+    if ($env:JAVA_HOME) { $candidates.Add($env:JAVA_HOME) }
+    $candidates.Add((Join-Path $env:ProgramFiles 'Android\Android Studio\jbr'))
+    $javaRoot = Join-Path $env:ProgramFiles 'Java'
+    if (Test-Path -LiteralPath $javaRoot) {
+        Get-ChildItem -LiteralPath $javaRoot -Directory | ForEach-Object { $candidates.Add($_.FullName) }
+    }
+    foreach ($directory in $candidates) {
+        if (-not $directory) { continue }
+        $java = Join-Path $directory 'bin\java.exe'
+        if (-not (Test-Path -LiteralPath $java)) { continue }
+        $previousPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            $version = (& $java -version 2>&1 | Out-String)
+        } finally {
+            $ErrorActionPreference = $previousPreference
+        }
+        if ($version -match 'version "25\.') { return $directory }
+    }
+    return $null
+}
+function Set-AndroidEnvironment {
+    $jdk = Find-Jdk25
+    if (-not $jdk) { throw 'Не найден JDK 25. Установите Android Studio или JDK 25 и повторите сборку.' }
+    $env:JAVA_HOME = $jdk
+    $sdk = $env:ANDROID_HOME
+    if (-not $sdk) { $sdk = $env:ANDROID_SDK_ROOT }
+    if (-not $sdk) {
+        $default = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+        if (Test-Path -LiteralPath $default) { $sdk = $default }
+    }
+    if (-not $sdk -or -not (Test-Path -LiteralPath $sdk)) { throw 'Android SDK не найден. Установите Android Studio или задайте ANDROID_HOME.' }
+    $env:ANDROID_HOME = $sdk
+    $env:ANDROID_SDK_ROOT = $sdk
+    "sdk.dir=$($sdk.Replace('\', '/'))" | Set-Content -LiteralPath (Join-Path $AndroidDirectory 'local.properties') -Encoding ascii
+    return $sdk
 }
 function Get-CSharpConnection([string]$Database = 'toir_csharp') {
     $urlText = $env:DATABASE_URL
@@ -212,6 +236,29 @@ function Get-CSharpConnection([string]$Database = 'toir_csharp') {
         ConnectionString = "Host=$($uri.Host);Port=$port;Database=$Database;Username=$user;Password=$password"
     }
 }
+function Initialize-CSharpRole($Settings, [string]$Password) {
+    $psql = Join-Path $Settings.pgBin 'psql.exe'
+    $superFile = Join-Path $RuntimeDirectory 'pg-super.password'
+    if (-not (Test-Path -LiteralPath $psql)) { throw 'PostgreSQL не найден. Запустите setup.cmd.' }
+    if (-not (Test-Path -LiteralPath $superFile)) { throw 'Не найден пароль администратора PostgreSQL. Запустите setup.cmd.' }
+    $previousPassword = $env:PGPASSWORD
+    try {
+        $env:PGPASSWORD = (Get-Content -LiteralPath $superFile -Raw).Trim()
+        $exists = & $psql -h 127.0.0.1 -p $Settings.databasePort -U toir_setup -d postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname='toir_app'" 2>$null
+        if ($LASTEXITCODE -ne 0) { throw 'Не удалось подключиться к PostgreSQL для создания роли toir_app.' }
+        $escaped = $Password.Replace("'", "''")
+        if (($exists | Out-String).Trim() -ne '1') {
+            "CREATE ROLE toir_app LOGIN PASSWORD '$escaped';" | & $psql -h 127.0.0.1 -p $Settings.databasePort -U toir_setup -d postgres -v ON_ERROR_STOP=1 -q
+            if ($LASTEXITCODE -ne 0) { throw 'Не удалось создать пользователя toir_app.' }
+        } else {
+            # Пароль роли всегда синхронизируется с runtime\.env.
+            "ALTER ROLE toir_app WITH LOGIN PASSWORD '$escaped';" | & $psql -h 127.0.0.1 -p $Settings.databasePort -U toir_setup -d postgres -v ON_ERROR_STOP=1 -q
+            if ($LASTEXITCODE -ne 0) { throw 'Не удалось обновить пароль пользователя toir_app.' }
+        }
+    } finally {
+        $env:PGPASSWORD = $previousPassword
+    }
+}
 function Initialize-CSharpDatabase($Settings, $Target) {
     $pgBin = $Settings.pgBin
     $psql = Join-Path $pgBin 'psql.exe'
@@ -220,26 +267,17 @@ function Initialize-CSharpDatabase($Settings, $Target) {
     $superFile = Join-Path $RuntimeDirectory 'pg-super.password'
     $previousPassword = $env:PGPASSWORD
     try {
-        $env:PGPASSWORD = $Target.Password
-        $exists = & $psql -h $Target.Host -p $Target.Port -U $Target.Username -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$($Target.Database)'" 2>$null
-        if ($LASTEXITCODE -eq 0) {
-            if (($exists | Out-String).Trim() -eq '1') { return }
-            try {
-                Invoke-Checked $createdb @('-h', $Target.Host, '-p', "$($Target.Port)", '-U', $Target.Username, '-E', 'UTF8', $Target.Database)
-                return
-            } catch {
-                if (-not (Test-Path -LiteralPath $superFile)) { throw }
-            }
+        if (Test-Path -LiteralPath $superFile) {
+            $env:PGPASSWORD = (Get-Content -LiteralPath $superFile -Raw).Trim()
+            $admin = 'toir_setup'
+        } else {
+            $env:PGPASSWORD = $Target.Password
+            $admin = $Target.Username
         }
-        if (-not (Test-Path -LiteralPath $superFile)) {
-            throw 'Не удалось создать базу toir_csharp. Запустите setup.cmd или создайте базу вручную.'
-        }
-        $env:PGPASSWORD = (Get-Content -LiteralPath $superFile -Raw).Trim()
-        $exists = & $psql -h $Target.Host -p $Target.Port -U toir_setup -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$($Target.Database)'" 2>$null
-        if ($LASTEXITCODE -ne 0) { throw 'Не удалось подключиться к PostgreSQL для создания базы toir_csharp.' }
-        if (($exists | Out-String).Trim() -ne '1') {
-            Invoke-Checked $createdb @('-h', $Target.Host, '-p', "$($Target.Port)", '-U', 'toir_setup', '-O', $Target.Username, '-E', 'UTF8', $Target.Database)
-        }
+        $exists = & $psql -h $Target.Host -p $Target.Port -U $admin -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$($Target.Database)'" 2>$null
+        if ($LASTEXITCODE -ne 0) { throw "Не удалось подключиться к PostgreSQL для создания базы $($Target.Database)." }
+        if (($exists | Out-String).Trim() -eq '1') { return }
+        Invoke-Checked $createdb @('-h', $Target.Host, '-p', "$($Target.Port)", '-U', $admin, '-O', $Target.Username, '-E', 'UTF8', $Target.Database)
     } finally {
         $env:PGPASSWORD = $previousPassword
     }
@@ -271,8 +309,8 @@ function Test-OwnedProcess($Record,[string]$Kind) {
     if (-not $process -or -not $process.CommandLine) { return $false }
     $normal=$process.CommandLine.Replace('/','\')
     if ($normal.IndexOf($ProjectRoot,[StringComparison]::OrdinalIgnoreCase) -lt 0) { return $false }
-    if ($Kind -eq 'api' -and $normal -notmatch 'uvicorn') { return $false }
-    if ($Kind -eq 'csharp' -and $normal -notmatch 'Toir\.Api|toir-prof-csharp') { return $false }
+    if ($Kind -eq 'api' -and $normal -notmatch 'Toir\.Api|backend') { return $false }
+    if ($Kind -eq 'csharp' -and $normal -notmatch 'Toir\.Api|backend') { return $false }
     if ($Kind -eq 'web' -and $normal -notmatch 'vite|serve\.mjs') { return $false }
     # Старые state-файлы писали только PID: владение подтверждено корнем и командой.
     if (-not $Record.startedAt) { return $true }

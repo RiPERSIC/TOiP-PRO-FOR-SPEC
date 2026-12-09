@@ -13,7 +13,14 @@ node_modules/
 # Переносимая копия БД лежит в database/ и коммитится.
 runtime/
 backups/
-artifacts/
+artifacts/*
+!artifacts/README.md
+!artifacts/android/
+!artifacts/windows/
+artifacts/android/*
+artifacts/windows/*
+!artifacts/android/toir-prof.apk
+!artifacts/windows/toir-prof.exe
 
 # Логи, кеши и результаты сборки
 .local/

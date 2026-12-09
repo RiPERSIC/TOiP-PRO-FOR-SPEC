@@ -14,8 +14,12 @@ if (-not $SkipDesktop) {
         '--self-contained', 'true',
         '-p:PublishSingleFile=true',
         '-p:IncludeNativeLibrariesForSelfExtract=true',
+        '-p:EnableCompressionInSingleFile=true',
         '-o', $desktopOut
     )
+    $artifactWindows = Join-Path $ProjectRoot 'artifacts\windows'
+    New-Item -ItemType Directory -Path $artifactWindows -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $desktopOut 'Toir.Prof.Desktop.exe') -Destination (Join-Path $artifactWindows 'toir-prof.exe') -Force
     @(
         '@echo off',
         'setlocal',
@@ -54,6 +58,9 @@ if (-not $SkipAndroid) {
     $distAndroid = Join-Path $DistDirectory 'android'
     New-Item -ItemType Directory -Path $distAndroid -Force | Out-Null
     Copy-Item -LiteralPath $apk -Destination (Join-Path $distAndroid 'TOiR-Prof-debug.apk') -Force
+    $artifactAndroid = Join-Path $ProjectRoot 'artifacts\android'
+    New-Item -ItemType Directory -Path $artifactAndroid -Force | Out-Null
+    Copy-Item -LiteralPath $apk -Destination (Join-Path $artifactAndroid 'toir-prof.apk') -Force
     Write-Host "APK: $(Join-Path $distAndroid 'TOiR-Prof-debug.apk')"
 }
 

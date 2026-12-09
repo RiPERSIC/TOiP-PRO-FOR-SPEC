@@ -1,0 +1,15 @@
+.git
+**/.env
+**/bin
+**/obj
+**/.venv
+node_modules
+web
+android
+desktop
+qa
+docs
+runtime
+artifacts
+dist
+*.zip

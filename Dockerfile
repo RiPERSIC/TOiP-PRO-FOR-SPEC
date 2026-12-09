@@ -15,4 +15,4 @@ COPY --from=build /src/assets ./assets
 COPY --from=build /src/docs ./docs
 USER $APP_UID
 EXPOSE 8000
-ENTRYPOINT ["sh", "-c", "dotnet Toir.Api.dll --migrate && ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8000} exec dotnet Toir.Api.dll"]
+ENTRYPOINT ["sh", "-c", "dotnet Toir.Api.dll --migrate || exit; if [ \"${SEED_DEMO_DATA:-0}\" = \"1\" ]; then dotnet Toir.Api.dll --seed || exit; fi; ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8000} exec dotnet Toir.Api.dll"]

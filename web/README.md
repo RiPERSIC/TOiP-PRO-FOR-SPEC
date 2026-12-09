@@ -18,6 +18,30 @@ npm run build      # typecheck + production build
 npm test           # Vitest
 ```
 
+## Публикация на Render
+
+Создайте **Static Site** из этого же GitHub-репозитория. Укажите:
+
+| Поле | Значение |
+|---|---|
+| Branch | `main` |
+| Root Directory | `web` |
+| Build Command | `npm ci && npm run build` |
+| Publish Directory | `dist` |
+
+Файл `.env.production` задаёт публичный адрес API для сборки. После создания
+сайта добавьте на стороне API в Render переменную `CORS_ORIGINS` со значением
+точного адреса сайта, например `https://toip-pro-for-spec-web.onrender.com`
+(без завершающего `/`). Если требуется сохранить локальный доступ, перечислите
+адреса через запятую. На Static Site добавьте правило **Redirects/Rewrites**:
+Source `/*`, Destination `/index.html`, Action **Rewrite**, чтобы внутренние
+страницы React Router открывались по прямой ссылке.
+
+Секреты `JWT_SECRET`, `DATABASE_URL` и `GEMINI_API_KEY` остаются только в
+настройках API. Переменные `VITE_*` попадают в JavaScript сайта и не подходят
+для секретов. На новой базе запуск API создаёт схему, но не демо-пользователей;
+для входа нужны созданные пользователи или отдельная загрузка демо-данных.
+
 ## Демо-доступы
 
 | Роль | Email | Пароль |

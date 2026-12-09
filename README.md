@@ -36,6 +36,7 @@ TOiP-PRO-FOR-SPEC\
 ├─ backup.cmd                резервная копия БД
 ├─ build.cmd                 сборка desktop, web и APK в dist\
 ├─ test.cmd                  все тесты
+├─ web-check.cmd             браузерная проверка работающего сайта (Python/Playwright)
 └─ README.md
 ```
 
@@ -98,6 +99,8 @@ exampledata.cmd              REM явно добавить учебный пар
 onec-demo.cmd                REM локальный симулятор 1С, отдельное окно
 test-python.cmd              REM Python: API + PostgreSQL + обмен 1С
 test-python.cmd -Desktop     REM плюс клики настоящего Windows-приложения
+test-python.cmd -Web         REM плюс браузерные проверки запущенного сайта
+web-check.cmd                REM только браузер: вход, все вкладки, аналитика, итог
 ```
 
 `exampledata.cmd` не вызывается при обычной установке/запуске и не создаёт дубли.
@@ -119,6 +122,7 @@ test-python.cmd -Desktop     REM плюс клики настоящего Window
 | `dotnet test desktop\Toir.Prof.Desktop.sln -c Release` | Avalonia-десктоп, 114 тестов |
 | `npm.cmd test` в `web\` | веб-клиент, 110 тестов |
 | `gradlew.bat :app:testDebugUnitTest` в `android\` | Android unit-тесты |
+| `web-check.cmd` | браузерный сценарий: вход, 8 вкладок, аналитика и фильтр цехов (нужен `start.cmd`) |
 
 `test.cmd` сам поднимает PostgreSQL, создаёт `toir_test_csharp` и выставляет
 `TEST_DATABASE_URL`. Имя тестовой базы обязано начинаться с `toir_test` —
@@ -149,6 +153,7 @@ test-python.cmd -Desktop     REM плюс клики настоящего Window
 ```
 
 - Логи API: `runtime\logs\api.log`, web: `runtime\logs\web.log`.
+- Браузерный отчёт: `artifacts\web-scan\report.json`, снимки ошибок — рядом.
 - Лог PostgreSQL: `runtime\postgres\postgres.log`.
 - Порты: PostgreSQL `55432`, C# API `5188`, web `5173`.
 

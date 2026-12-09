@@ -95,11 +95,11 @@ html[data-reduce-motion='true'] *::after {
 }
 
 .page > .page-head {
-  animation: page-head-enter 170ms ease both;
+  animation: page-head-enter 170ms ease backwards;
 }
 
 .page > :not(.page-head) {
-  animation: page-content-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: page-content-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .page > :nth-child(2) { animation-delay: 24ms; }

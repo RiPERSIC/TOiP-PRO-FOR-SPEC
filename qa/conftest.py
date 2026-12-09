@@ -18,12 +18,15 @@ DLL = ROOT / "backend/src/Toir.Api/bin/Release/net10.0/Toir.Api.dll"
 
 def pytest_addoption(parser):
     parser.addoption("--desktop", action="store_true", help="Run native Windows UI tests")
+    parser.addoption("--web", action="store_true", help="Run browser checks against the running web client")
 
 
 def pytest_collection_modifyitems(config, items):
     for item in items:
         if "desktop" in item.keywords and not config.getoption("--desktop"):
             item.add_marker(pytest.mark.skip(reason="Use --desktop on interactive Windows to run UI tests"))
+        if "web" in item.keywords and not config.getoption("--web"):
+            item.add_marker(pytest.mark.skip(reason="Use web-check.cmd or --web with the stand running"))
 
 
 def connection_string(value):

@@ -15,4 +15,4 @@ COPY --from=build /src/assets ./assets
 COPY --from=build /src/docs ./docs
 USER $APP_UID
 EXPOSE 8000
-ENTRYPOINT ["sh", "-c", "ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8000} dotnet Toir.Api.dll"]
+ENTRYPOINT ["sh", "-c", "dotnet Toir.Api.dll --migrate && ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8000} exec dotnet Toir.Api.dll"]

@@ -7,7 +7,7 @@
 1. Создайте **отдельную тестовую** PostgreSQL-базу в Render. Не переносите рабочую базу без резервной копии.
 2. Создайте Web Service из GitHub-репозитория. Root Directory: `backend`, Runtime: Docker, Instance Type: Free. Dockerfile находится в `backend/Dockerfile`; порт берётся из `PORT` Render.
 3. Задайте секреты в Environment: `DATABASE_URL` (внутренний URL новой базы), `JWT_SECRET` (случайные 32+ символов), `REQUIRE_HTTPS=true`, `CORS_ORIGINS=https://<имя-сайта>.pages.dev`. Не публикуйте эти значения в Git.
-4. После развёртывания откройте локальный терминал в каталоге `backend`, задайте `DATABASE_URL` внешнего подключения к **тестовой** базе и выполните `dotnet run --project src/Toir.Api -- --migrate`. При необходимости тестовых данных запустите `--seed` только на тестовой базе. Бесплатный Render не даёт shell в контейнере.
+4. Docker-контейнер сам применяет миграции при запуске. После развёртывания проверьте `/health`. Примерные данные не загружаются автоматически. При необходимости тестовых данных запустите `--seed` только на тестовой базе через локальный терминал с её External Database URL. Бесплатный Render не даёт shell в контейнере.
 5. Проверьте `https://<имя-api>.onrender.com/health`. В Android укажите `https://<имя-api>.onrender.com/api/v1`.
 
 Серверный ИИ адаптер использует `GEMINI_API_KEY` и необязательный `GEMINI_MODEL` (по умолчанию `gemini-flash-latest`). Пока ключ не задан, `/assistant` сообщает, что Gemini API не настроен. Секрет задаётся только в переменных окружения сервера; его нельзя помещать в Android, Vite-переменные или Git.

@@ -1,0 +1,30 @@
+TOiR-Prof: 1C demo, Python tests and optional example data
+
+This package is for you to upload to your own new branch. No GitHub upload is performed by these files.
+
+COMPLETE PROJECT ZIP:
+Extract TOiP-PRO-FOR-SPEC and follow its README.md.
+
+CHANGES-ONLY ZIP:
+Extract the files into an existing copy of TOiP-PRO-FOR-SPEC, preserving folders and replacing matching files.
+This change set is based on main commit 21d5e531ca73fcb95376e03a668161ae19bd03c2.
+If your team has edited the same files since that commit, compare/merge the changes first.
+Create your own branch, review the files, then commit/upload them yourself.
+Do not upload only the ZIP as a repository file: upload/commit its extracted contents.
+
+Commands from the project root:
+- exampledata.cmd: optional extra equipment, employees, repairs, service history and calendar.
+  Normal startup does not run this extra dataset. Repeated execution does not create duplicates.
+- onec-demo.cmd: local 1C protocol simulator; not a real 1C installation.
+  Configure ONEC_URL=http://127.0.0.1:8091 in runtime/.env and restart the API.
+  In the desktop app: Settings -> 1C exchange (admin or engineer).
+- test-python.cmd: API/database/1C tests.
+- test-python.cmd -Desktop: adds native Windows desktop tests.
+
+Database connection pooling is disabled: Pooling=false.
+Documentation: docs/ONEC.md, docs/EXAMPLE-DATA.md, qa/README.md.
+Verification: docs/VERIFICATION-ONEC-PYTHON.md.
+Local verification passed: 56 Python + 78 C# backend + 114 C# desktop tests.
+Both GitHub checks also passed before the remote branch was removed.
+
+The packages contain source files only: no .git, runtime database, private .env, virtual environment or build output.

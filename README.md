@@ -91,6 +91,22 @@ TOiP-PRO-FOR-SPEC\
 
 ## Тесты
 
+Дополнительная часть: **1С, Python-проверки и необязательные примерные данные**:
+
+```cmd
+exampledata.cmd              REM явно добавить учебный парк, историю ремонтов и календарь
+onec-demo.cmd                REM локальный симулятор 1С, отдельное окно
+test-python.cmd              REM Python: API + PostgreSQL + обмен 1С
+test-python.cmd -Desktop     REM плюс клики настоящего Windows-приложения
+```
+
+`exampledata.cmd` не вызывается при обычной установке/запуске и не создаёт дубли.
+Подключения C# API к PostgreSQL работают с **Pooling=false**: соединение открывается
+на время операции и закрывается по завершении.
+Настройка 1С и кнопка в desktop: [docs/ONEC.md](docs/ONEC.md);
+состав примеров: [docs/EXAMPLE-DATA.md](docs/EXAMPLE-DATA.md);
+запуск и покрытие Python: [qa/README.md](qa/README.md).
+
 ```powershell
 .\test.cmd            # backend + desktop + web + Android
 ```
@@ -99,7 +115,7 @@ TOiP-PRO-FOR-SPEC\
 
 | Команда | Что проверяет |
 |---|---|
-| `dotnet test backend\ToirProf.slnx -c Release` | C# API, 77 тестов (нужна `TEST_DATABASE_URL`) |
+| `dotnet test backend\ToirProf.slnx -c Release` | C# API, 78 тестов (нужна `TEST_DATABASE_URL`) |
 | `dotnet test desktop\Toir.Prof.Desktop.sln -c Release` | Avalonia-десктоп, 114 тестов |
 | `npm.cmd test` в `web\` | веб-клиент, 110 тестов |
 | `gradlew.bat :app:testDebugUnitTest` в `android\` | Android unit-тесты |

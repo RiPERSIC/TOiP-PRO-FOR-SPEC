@@ -59,6 +59,12 @@ public sealed class ApiClient : IApiClient
     public Task<User> GetMeAsync(CancellationToken cancellationToken = default) =>
         SendJsonAsync<User>(HttpMethod.Get, "/auth/me", cancellationToken: cancellationToken);
 
+    public Task<OneCStatus> GetOneCStatusAsync(CancellationToken cancellationToken = default) =>
+        SendJsonAsync<OneCStatus>(HttpMethod.Get, "/integrations/1c/status", cancellationToken: cancellationToken);
+
+    public Task<OneCSyncResult> SyncOneCAsync(CancellationToken cancellationToken = default) =>
+        SendJsonAsync<OneCSyncResult>(HttpMethod.Post, "/integrations/1c/sync", cancellationToken: cancellationToken);
+
     public Task<PagedResult<Equipment>> GetEquipmentAsync(EquipmentQuery query, CancellationToken cancellationToken = default)
     {
         var path = Query("/equipment",

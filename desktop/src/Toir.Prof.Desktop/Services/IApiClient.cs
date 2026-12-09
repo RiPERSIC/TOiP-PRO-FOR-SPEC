@@ -7,6 +7,8 @@ public interface IApiClient
     Task<LoginResult> LoginAsync(string baseUrl, string email, string password, CancellationToken cancellationToken = default);
     Task LogoutAsync(CancellationToken cancellationToken = default);
     Task<User> GetMeAsync(CancellationToken cancellationToken = default);
+    Task<OneCStatus> GetOneCStatusAsync(CancellationToken cancellationToken = default);
+    Task<OneCSyncResult> SyncOneCAsync(CancellationToken cancellationToken = default);
 
     Task<PagedResult<Equipment>> GetEquipmentAsync(EquipmentQuery query, CancellationToken cancellationToken = default);
     Task<EquipmentDetail> GetEquipmentDetailAsync(string id, CancellationToken cancellationToken = default);

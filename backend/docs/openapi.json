@@ -8080,7 +8080,7 @@
         "tags": [
           "People, notifications and audit"
         ],
-        "summary": "Integration",
+        "summary": "Обмен каталогом материалов и списаниями с 1С",
         "operationId": "integration_api_v1_integrations_1c_sync_post",
         "responses": {
           "200": {
@@ -8098,7 +8098,11 @@
                       "type": "object",
                       "properties": {
                         "status": {
-                          "type": "string"
+                          "type": "string",
+                          "enum": [
+                            "success",
+                            "partial"
+                          ]
                         },
                         "system": {
                           "type": "string"
@@ -8111,6 +8115,14 @@
                         },
                         "message": {
                           "type": "string"
+                        },
+                        "exchangeId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "pending": {
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -8118,7 +8130,9 @@
                         "system",
                         "sent",
                         "received",
-                        "message"
+                        "message",
+                        "exchangeId",
+                        "pending"
                       ]
                     },
                     "message": {
@@ -8175,14 +8189,7 @@
             }
           },
           "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "description": "Обмен уже выполняется"
           },
           "429": {
             "description": "Rate limit; Retry-After header",
@@ -8203,13 +8210,17 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "Обмен не выполнен; details в data.status=failed, журнал ошибки сохранён, очередь доступна для повтора"
           }
         },
         "security": [
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "description": "admin/engineer. ONEC_URL задаётся на сервере. До 1000 материалов и 200 списаний за вызов. Полные правила: docs/ONEC.md."
       }
     },
     "/api/v1/dashboard/violations": {
@@ -11056,6 +11067,121 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/1c/status": {
+      "get": {
+        "tags": [
+          "1С"
+        ],
+        "summary": "Настройка, очередь и последние 20 результатов обмена",
+        "operationId": "onec_status_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{success:true,data:{configured:boolean,pending:integer,history:[{id,createdAt,result}]},message}"
+          },
+          "401": {
+            "description": "Требуется вход"
+          },
+          "403": {
+            "description": "Требуется admin или engineer"
+          }
+        }
+      }
+    },
+    "/api/v1/assistant": {
+      "post": {
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "Ask Gemini about accessible work orders or rewrite a report draft",
+        "operationId": "assistant_ask",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "question",
+                      "rewrite_report"
+                    ]
+                  },
+                  "question": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "orderId": {
+                    "type": "string"
+                  },
+                  "draft": {
+                    "type": "string",
+                    "maxLength": 5000
+                  }
+                },
+                "required": [
+                  "mode"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Proposed answer; no work order is modified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "answer": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Work order is not accessible"
+          },
+          "502": {
+            "description": "Gemini API unavailable"
+          },
+          "503": {
+            "description": "Gemini API key is not configured"
           }
         }
       }

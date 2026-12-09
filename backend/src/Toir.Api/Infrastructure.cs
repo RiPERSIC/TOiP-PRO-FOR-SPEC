@@ -39,7 +39,8 @@ public sealed record AppSettings(string ConnectionString, string JwtSecret, stri
                 Password = auth.Length > 1 ? Uri.UnescapeDataString(auth[1]) : ""
             }.ConnectionString;
         }
-        var builder = new NpgsqlConnectionStringBuilder(cs) { MaxPoolSize = 64, Timezone = "Europe/Moscow", Timeout = 15, CommandTimeout = 30 };
+        // Team requirement: short-lived physical connections, no connection pool.
+        var builder = new NpgsqlConnectionStringBuilder(cs) { Pooling = false, ApplicationName = "ToirProf.Api", Timezone = "Europe/Moscow", Timeout = 15, CommandTimeout = 30 };
         return new(builder.ConnectionString, secret, root,
             (Environment.GetEnvironmentVariable("CORS_ORIGINS") ?? "http://localhost:5173,http://localhost:3000").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
             int.TryParse(Environment.GetEnvironmentVariable("RATE_LIMIT"), out var r) ? r : 100,

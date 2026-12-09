@@ -22,8 +22,7 @@ public sealed class OperationQueue
     public OperationQueue(string? path = null)
     {
         _path = path ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ToirProf",
+            DesktopPaths.Root(Environment.SpecialFolder.LocalApplicationData),
             "pending-orders.json");
     }
 

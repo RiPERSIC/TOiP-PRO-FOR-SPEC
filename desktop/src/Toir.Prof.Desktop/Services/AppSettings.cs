@@ -19,8 +19,7 @@ public sealed class AppSettings
     public AppSettings(string? path = null)
     {
         _path = path ?? System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "ToirProf",
+            DesktopPaths.Root(Environment.SpecialFolder.ApplicationData),
             "settings.json");
     }
 

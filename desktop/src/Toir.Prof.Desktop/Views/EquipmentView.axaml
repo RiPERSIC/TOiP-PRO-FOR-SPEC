@@ -11,7 +11,7 @@
       <WrapPanel>
         <StackPanel Spacing="4" Margin="0,0,12,0" Width="240">
           <TextBlock Classes="caption" Text="Поиск" />
-          <TextBox Text="{Binding Search}" Watermark="Номер или наименование" />
+          <TextBox AutomationProperties.AutomationId="equipment_search" Text="{Binding Search}" Watermark="Номер или наименование" />
         </StackPanel>
         <StackPanel Spacing="4" Margin="0,0,12,0" Width="170">
           <TextBlock Classes="caption" Text="Модель" />
@@ -34,8 +34,8 @@
                     HorizontalAlignment="Stretch" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom" Margin="0,0,0,12">
-          <Button Classes="primary" Content="Найти" Command="{Binding SearchCommand}" />
-          <Button Content="Сбросить фильтры" Command="{Binding ResetFiltersCommand}" />
+          <Button Classes="primary" Content="Найти" AutomationProperties.AutomationId="equipment_find" Command="{Binding SearchCommand}" />
+          <Button Content="Сбросить фильтры" AutomationProperties.AutomationId="equipment_reset" Command="{Binding ResetFiltersCommand}" />
           <Button Classes="ghost" Content="Добавить оборудование" Command="{Binding CreateEquipmentCommand}"
                   IsVisible="{Binding CanManage}" />
         </StackPanel>

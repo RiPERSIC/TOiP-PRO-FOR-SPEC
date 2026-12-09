@@ -631,9 +631,12 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
         }, 201, t);
     }
     [Fact]
-    public async Task IntegrationStubAndSpec()
+    public async Task IntegrationUnavailableIsExplicitAndSpecExists()
     {
-        await Send("POST", "integrations/1c/sync", token: await Token("belov"));
+        var old = Environment.GetEnvironmentVariable("ONEC_URL");
+        Environment.SetEnvironmentVariable("ONEC_URL", "");
+        try { await Send("POST", "integrations/1c/sync", status: 502, token: await Token("belov")); }
+        finally { Environment.SetEnvironmentVariable("ONEC_URL", old); }
         using var response = await client.GetAsync("/openapi.json");
         var spec = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
         Assert.NotNull(spec["paths"]!["/api/v1/maintenance-schedule/{item_id}/create-request"]);
@@ -1260,8 +1263,11 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
             foreach (var (method, _) in item!.AsObject())
                 if (new[] { "get", "post", "put", "delete", "patch" }.Contains(method))
                     Assert.Contains(registered, x => x.Method == method.ToUpperInvariant() && Normalize(x.Path) == Normalize(path[7..]));
-        Assert.Equal(74, registered.Count);
+        Assert.Equal(76, registered.Count);
     }
+
+    [Fact]
+    public void DatabasePoolingIsDisabled() => Assert.False(new NpgsqlConnectionStringBuilder(server.Settings.ConnectionString).Pooling);
 }
 
 public sealed class DbLease(NpgsqlConnection connection) : IAsyncDisposable

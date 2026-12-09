@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Toir.Prof.Desktop.ViewModels"
         x:Class="Toir.Prof.Desktop.Views.LoginWindow"
@@ -48,16 +48,16 @@
         <TextBlock Classes="muted" Text="Введите адрес сервера и учётные данные" Margin="0,0,0,6" />
 
         <TextBlock Text="Адрес API" FontWeight="SemiBold" FontSize="13" />
-        <TextBox Text="{Binding ApiUrl}" Watermark="http://127.0.0.1:5188/api/v1"
+        <TextBox AutomationProperties.AutomationId="login_api" Text="{Binding ApiUrl}" Watermark="http://127.0.0.1:5188/api/v1"
                  IsEnabled="{Binding IsNotBusy}" />
         <TextBlock Classes="caption" Text="На другом компьютере укажите IP сервера, например http://192.168.1.10:5188/api/v1" />
 
         <TextBlock Text="Email" FontWeight="SemiBold" FontSize="13" Margin="0,2,0,0" />
-        <TextBox Text="{Binding Email}" Watermark="Введите email" IsEnabled="{Binding IsNotBusy}" />
+        <TextBox AutomationProperties.AutomationId="login_email" Text="{Binding Email}" Watermark="Введите email" IsEnabled="{Binding IsNotBusy}" />
 
         <TextBlock Text="Пароль" FontWeight="SemiBold" FontSize="13" Margin="0,2,0,0" />
         <Grid ColumnDefinitions="*,Auto">
-          <TextBox Grid.Column="0" Text="{Binding Password}" PasswordChar="{Binding PasswordChar}"
+          <TextBox Grid.Column="0" AutomationProperties.AutomationId="login_password" Text="{Binding Password}" PasswordChar="{Binding PasswordChar}"
                    Watermark="Введите пароль" IsEnabled="{Binding IsNotBusy}" />
           <Button Grid.Column="1" Classes="ghost small" Margin="6,0,0,0"
                   Command="{Binding TogglePasswordCommand}"
@@ -78,7 +78,7 @@
 
         <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
           <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                  Command="{Binding LoginCommand}" IsEnabled="{Binding IsNotBusy}"
+                  AutomationProperties.AutomationId="login_submit" Command="{Binding LoginCommand}" IsEnabled="{Binding IsNotBusy}"
                   Content="{Binding LoginButtonText}" />
           <Button Grid.Column="1" Classes="ghost small" Margin="10,0,0,0"
                   Content="Восстановить пароль" Command="{Binding ForgotPasswordCommand}"

@@ -19,8 +19,7 @@ public sealed class TokenStore
     public TokenStore(string? path = null)
     {
         _path = path ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ToirProf",
+            DesktopPaths.Root(Environment.SpecialFolder.LocalApplicationData),
             "session.bin");
     }
 

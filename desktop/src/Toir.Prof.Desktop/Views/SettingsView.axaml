@@ -1,11 +1,32 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Toir.Prof.Desktop.ViewModels"
+             xmlns:models="using:Toir.Prof.Desktop.Models"
              x:Class="Toir.Prof.Desktop.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
 
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Spacing="14" MaxWidth="820" HorizontalAlignment="Left">
+
+      <Border Classes="card" IsVisible="{Binding CanExchangeOneC}">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="Обмен с 1С" />
+          <TextBlock Text="Каталог и цены материалов — из 1С; списания по ремонтам — в 1С. Остатки склада не перезаписываются." TextWrapping="Wrap" />
+          <TextBlock Text="{Binding OneCStatus}" AutomationProperties.AutomationId="onec_status" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Content="Синхронизировать с 1С" Command="{Binding SyncOneCCommand}" Classes="primary small"
+                    IsEnabled="{Binding IsNotBusy}" AutomationProperties.AutomationId="onec_sync" />
+            <Button Content="Обновить журнал 1С" Command="{Binding RefreshOneCCommand}" IsEnabled="{Binding IsNotBusy}" />
+          </StackPanel>
+          <ItemsControl ItemsSource="{Binding OneCHistory}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="models:OneCHistory">
+                <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Margin="0,3" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
 
       <Border Classes="card">
         <StackPanel Spacing="10">

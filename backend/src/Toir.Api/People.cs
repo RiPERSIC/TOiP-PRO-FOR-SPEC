@@ -125,20 +125,6 @@ public static class People
         api.Map(g, "POST", "/notifications/read-all", async c => { var rows = await c.Db.Query("UPDATE notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL RETURNING id", c.User["id"]); foreach (var row in rows) c.Emit("notification", row.Str("id"), "read"); return new { updated = rows.Count }; });
         api.Map(g, "POST", "/notifications/{item_id}/read", async c => { var n = await c.Db.One("UPDATE notifications SET read_at=coalesce(read_at,now()) WHERE id=$1 AND user_id=$2 RETURNING *", c.Id, c.User["id"]) ?? throw new ApiError(404, "Уведомление не найдено"); c.Emit("notification", c.Id, "read"); return Notification(n); });
         api.Map(g, "GET", "/audit", async c => { c.Require("admin", "manager"); var f = new Filter(); if (c.Q("entity") is string entity) f.Add("t.entity=?", entity); if (c.Q("entityId") is string id) f.Add("t.entity_id=?", id); return await Domain.Page(c, "SELECT t.*", "FROM audit_log t", f, "t.id DESC"); });
-        api.Map(g, "POST", "/integrations/1c/sync", async c =>
-        {
-            c.Require("admin", "engineer");
-            var result = new
-            {
-                status = "stub",
-                system = "1С:Управление производством",
-                sent = 0,
-                received = 0,
-                message = "Учебная заглушка; внешнее соединение не выполняется"
-            };
-            await c.Db.Insert("integration_log", new Row { ["actor_id"] = c.User["id"], ["system"] = "1c", ["result"] = Json.Object(result) });
-            return result;
-        });
     }
     private static readonly Lazy<string> DummyHash = new(() => Security.HashPassword("unused-timing-placeholder").GetAwaiter().GetResult());
     public static string? PasswordProblem(string password)

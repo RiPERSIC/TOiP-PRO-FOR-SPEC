@@ -42,7 +42,7 @@ public sealed partial class EquipmentDetailViewModel : PageViewModel, IParameter
             SelectedTabIndex = value switch
             {
                 "orders" => 1,
-                "schedule" => 2,
+                "schedule" or "history" => 2,
                 _ => 0
             };
         }

@@ -43,6 +43,7 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import java.util.UUID
+import org.json.JSONObject
 
 
 class RepairActivity : AppCompatActivity() {
@@ -245,6 +246,7 @@ class RepairActivity : AppCompatActivity() {
         content.removeAllViews()
         heading("ТОиР-Проф")
         text(if (user.role == CrewRole.FOREMAN) "Бригадир" else "Участник бригады")
+        button("ИИ помощник") { assistantDialog(selectedId) }
         button("Выйти") {
             AppSession.logout(applicationContext)
             CrewSync.cancel(applicationContext)
@@ -448,6 +450,17 @@ class RepairActivity : AppCompatActivity() {
         }
         wrapper.addView(dialogLabel("Отчёт о работах"))
         wrapper.addView(report, LinearLayout.LayoutParams(-1, -2))
+        wrapper.addView(dialogButton("ИИ: переоформить черновик") {
+            val draft = report.text.toString().trim()
+            if (draft.isBlank()) { report.error = "Сначала введите черновик"; return@dialogButton }
+            askAssistant("rewrite_report", order.id, draft, null) { answer ->
+                AlertDialog.Builder(this).setTitle("Предложение ИИ")
+                    .setMessage(answer)
+                    .setNegativeButton("Оставить мой текст", null)
+                    .setPositiveButton("Вставить в черновик") { _, _ -> report.setText(answer) }
+                    .show()
+            }
+        })
 
         val picks = mutableListOf<MaterialPick>()
         if (stock.isEmpty()) {
@@ -542,6 +555,39 @@ class RepairActivity : AppCompatActivity() {
             }
         }
         dialog.show()
+    }
+
+    private fun assistantDialog(orderId: String?) {
+        val question = EditText(this).apply {
+            hint = "Задайте вопрос о заявке"
+            minLines = 2; maxLines = 5
+        }
+        AlertDialog.Builder(this).setTitle("ИИ помощник")
+            .setView(question).setNegativeButton("Отмена", null)
+            .setPositiveButton("Спросить") { _, _ ->
+                val value = question.text.toString().trim()
+                if (value.isNotEmpty()) askAssistant("question", orderId, null, value) { answer ->
+                    AlertDialog.Builder(this).setTitle("Ответ помощника").setMessage(answer)
+                        .setPositiveButton("Закрыть", null).show()
+                }
+            }.show()
+    }
+
+    private fun askAssistant(mode: String, orderId: String?, draft: String?, question: String?, onAnswer: (String) -> Unit) {
+        val user = session ?: run { login(); return }
+        lifecycleScope.launch {
+            try {
+                val body = JSONObject().put("mode", mode)
+                if (orderId != null) body.put("orderId", orderId)
+                if (draft != null) body.put("draft", draft)
+                if (question != null) body.put("question", question)
+                val answer = withContext(Dispatchers.IO) {
+                    (ApiClient.request("POST", "/assistant", body, session = user) as JSONObject).getString("answer")
+                }
+                if (!isFinishing && !isDestroyed && session === user) onAnswer(answer)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { toast(error.message ?: "Помощник недоступен") }
+        }
     }
 
     private fun takePhoto(order: RepairOrder, kind: PhotoKind) {

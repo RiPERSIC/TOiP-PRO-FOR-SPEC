@@ -5,6 +5,8 @@ namespace Toir.Prof.Desktop.Tests;
 
 public sealed class FakeApiClient : IApiClient
 {
+    public Task<OneCStatus> GetOneCStatusAsync(CancellationToken cancellationToken = default) => Task.FromResult(new OneCStatus(false, 0, []));
+    public Task<OneCSyncResult> SyncOneCAsync(CancellationToken cancellationToken = default) => Task.FromResult(new OneCSyncResult("success", 0, 0, 0, "Обмен выполнен"));
     public List<string> Calls { get; } = [];
     public Dictionary<string, Exception> Errors { get; } = new(StringComparer.Ordinal);
 

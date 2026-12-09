@@ -1,0 +1,57 @@
+name: Python acceptance and C# regression tests
+on:
+  push:
+    paths: ['backend/**', 'desktop/**', 'qa/**', 'scripts/*python*', 'scripts/exampledata.ps1', '*data.cmd', 'onec-demo.cmd', 'test-python.cmd', '.github/workflows/python-onec.yml']
+  pull_request:
+    paths: ['backend/**', 'desktop/**', 'qa/**', 'scripts/*python*', 'scripts/exampledata.ps1', '*data.cmd', 'onec-demo.cmd', 'test-python.cmd', '.github/workflows/python-onec.yml']
+permissions:
+  contents: read
+jobs:
+  api-database-onec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: toir_test_python
+          POSTGRES_USER: toir
+          POSTGRES_PASSWORD: ci-test-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U toir -d toir_test_python"
+          --health-interval 2s --health-timeout 2s --health-retries 30
+    env:
+      QA_DATABASE_URL: postgresql://toir:ci-test-only@127.0.0.1:5432/toir_test_python
+      TEST_DATABASE_URL: Host=127.0.0.1;Port=5432;Database=toir_test_python;Username=toir;Password=ci-test-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: sudo apt-get update && sudo apt-get install -y libfontconfig1 libfreetype6
+      - run: python -m pip install -r qa/requirements.txt
+      - run: python -m pytest qa -m 'not desktop' --junitxml=artifacts/qa-python.xml --html=artifacts/qa-python.html --self-contained-html --tb=short
+      - run: dotnet test backend/ToirProf.slnx -c Release --logger 'trx;LogFileName=backend.trx' --results-directory artifacts/csharp-backend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: python-api-db-onec-results
+          path: artifacts/
+  desktop-unit:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test desktop/Toir.Prof.Desktop.sln -c Release --logger 'trx;LogFileName=desktop.trx' --results-directory artifacts/csharp-desktop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-unit-results
+          path: artifacts/

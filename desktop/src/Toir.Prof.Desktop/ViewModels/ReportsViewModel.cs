@@ -484,7 +484,7 @@ public sealed partial class ReportsViewModel : PageViewModel
     }
 
     private static DateOnly? ToDateOnly(DateTimeOffset? value) =>
-        value is null ? null : DateOnly.FromDateTime(value.Value.LocalDateTime);
+        value is null ? null : DateOnly.FromDateTime(value.Value.DateTime);
 
     private static string FormatSize(long bytes) => bytes switch
     {

@@ -9,8 +9,7 @@ public static class DesktopLog
     private static readonly object Gate = new();
 
     public static string DefaultPath => System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "ToirProf",
+        DesktopPaths.Root(Environment.SpecialFolder.LocalApplicationData),
         "logs",
         "desktop.log");
 

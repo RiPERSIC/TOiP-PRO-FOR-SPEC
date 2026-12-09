@@ -6,7 +6,7 @@ Load-ServerEnvironment
 Start-Database $settings
 
 if (-not $SkipBackend) {
-    Write-Host '== Тесты C# API (77) ==' -ForegroundColor Cyan
+    Write-Host '== Тесты C# API (78) ==' -ForegroundColor Cyan
     $target = Get-CSharpConnection 'toir_test_csharp'
     Initialize-CSharpDatabase $settings $target
     $previousTestUrl = $env:TEST_DATABASE_URL

@@ -13,6 +13,7 @@ var settings = AppSettings.Load(root);
 var source = NpgsqlDataSource.Create(settings.ConnectionString);
 if (args.Contains("--migrate")) { await Bootstrap.Migrate(settings, source); Console.WriteLine("PostgreSQL schema ready"); await source.DisposeAsync(); return; }
 if (args.Contains("--seed")) { await Bootstrap.Seed(settings, source); Console.WriteLine("Demo data ready: admin@toir-prof.ru / toir2027"); await source.DisposeAsync(); return; }
+if (args.Contains("--example-data")) { await ExampleData.Add(source); await source.DisposeAsync(); return; }
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(settings);
 builder.Services.AddSingleton(source);
@@ -121,7 +122,7 @@ var events = app.Services.GetRequiredService<EventHub>();
 foreach (var prefix in new[] { "/api/v1", "/api" })
 {
     var g = app.MapGroup(prefix);
-    People.Map(api, g, security); Catalogs.Map(api, g); Schedules.Map(api, g); WorkOrders.Map(api, g); Analytics.Map(api, g); Reports.Map(api, g); Files.Map(api, g, settings);
+    People.Map(api, g, security); Catalogs.Map(api, g); Schedules.Map(api, g); WorkOrders.Map(api, g); Analytics.Map(api, g); Reports.Map(api, g); Files.Map(api, g, settings); Assistant.Map(api, g); OneC.Map(api, g);
     g.MapGet("/events", async (HttpContext http) => await EventStream.Stream(http, security, events, source))
         .WithMetadata(new ApiRoute("GET", "/events"));
 }

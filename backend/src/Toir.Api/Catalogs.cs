@@ -256,7 +256,7 @@ public static class Catalogs
         Domain.OrderScope(c, f);
         f.Add("w.equipment_id=?", c.Id);
         var orders = await c.Db.Query("SELECT w.* FROM work_orders w WHERE " + f + " ORDER BY w.created_at DESC", f.Args.ToArray());
-        var schedule = await c.Db.Query("SELECT * FROM schedules WHERE equipment_id=$1 ORDER BY planned_date DESC", c.Id);
+        var schedule = await c.Db.Query("SELECT s.*,mt.name maintenance_type_name,b.code brigade_code FROM schedules s JOIN maintenance_types mt ON mt.id=s.maintenance_type_id LEFT JOIN brigades b ON b.id=s.brigade_id WHERE s.equipment_id=$1 ORDER BY s.planned_date DESC,s.id", c.Id);
         var history = await c.Db.Query("SELECT id,new_data->>'status' status,created_at FROM audit_log WHERE entity='equipment' AND entity_id=$1 AND new_data->>'status' IS DISTINCT FROM old_data->>'status' ORDER BY id", c.Id);
         var ws = await c.Db.One("SELECT id,code short_name,name FROM workshops WHERE id=$1", e["workshop_id"]);
         var hours = await c.Db.One("SELECT equipment_downtime_hours($1,'1900-01-01'::timestamptz,now()) n", c.Id);

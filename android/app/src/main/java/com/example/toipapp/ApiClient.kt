@@ -18,13 +18,14 @@ object AppSession {
     @Volatile internal var refreshToken = ""
     @Volatile var baseUrl = ""
     @Volatile private var appContext: Context? = null
+    private var backgroundRestored = false
 
     fun attach(context: Context) { appContext = context.applicationContext }
     fun login(context: Context, endpoint: String, email: String, password: String): CrewSession {
         val url = endpoint.trim().trimEnd('/')
         require(url.startsWith("https://") || url.startsWith("http://")) { "Укажите полный адрес API с http:// или https://" }
         val loginGeneration = synchronized(guard) {
-            generation++; current = null; accessToken = ""; refreshToken = ""; baseUrl = url; generation
+            generation++; current = null; accessToken = ""; refreshToken = ""; baseUrl = url; backgroundRestored = false; generation
         }
         val data = ApiClient.request("POST", "/auth/login", JSONObject().put("email", email).put("password", password), authenticated = false, expectedEndpoint = url, expectedGeneration = loginGeneration) as JSONObject
         synchronized(guard) {
@@ -51,7 +52,7 @@ object AppSession {
     fun logout(context: Context) {
         val (token,endpoint) = synchronized(guard) {
             val old = accessToken to baseUrl
-            generation++; current = null; accessToken = ""; refreshToken = ""; old
+            generation++; current = null; accessToken = ""; refreshToken = ""; backgroundRestored = false; old
         }
         BackgroundAuth.clear(context)
         Thread {
@@ -68,7 +69,11 @@ object AppSession {
      * WorkManager runs in a fresh process after the app is evicted. It temporarily restores the
      * saved refresh token so the repository and its outbox can be reused, then releases it.
      */
-    fun resumeBackground(context: Context): CrewSession? = synchronized(guard) {
+    fun loginOffline(context: Context): CrewSession? = restore(context, false)
+
+    fun resumeBackground(context: Context): CrewSession? = restore(context, true)
+
+    private fun restore(context: Context, background: Boolean): CrewSession? = synchronized(guard) {
         current?.let { return@synchronized it }
         val saved = BackgroundAuth.load(context) ?: return@synchronized null
         generation++
@@ -76,12 +81,13 @@ object AppSession {
         refreshToken = saved.refreshToken
         baseUrl = saved.session.serverUrl
         current = saved.session
+        backgroundRestored = background
         saved.session
     }
 
     fun releaseBackground(session: CrewSession) = synchronized(guard) {
-        if (current === session) {
-            generation++; current = null; accessToken = ""; refreshToken = ""
+        if (current === session && backgroundRestored) {
+            generation++; current = null; accessToken = ""; refreshToken = ""; backgroundRestored = false
         }
     }
 

@@ -10,7 +10,9 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0
 RUN apt-get update && apt-get install -y --no-install-recommends libfontconfig1 libfreetype6 curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /out .
-ENV ASPNETCORE_URLS=http://+:8000
+COPY --from=build /src/sql ./sql
+COPY --from=build /src/assets ./assets
+COPY --from=build /src/docs ./docs
 USER $APP_UID
 EXPOSE 8000
-ENTRYPOINT ["dotnet", "Toir.Api.dll"]
+ENTRYPOINT ["sh", "-c", "ASPNETCORE_URLS=http://0.0.0.0:${PORT:-8000} dotnet Toir.Api.dll"]

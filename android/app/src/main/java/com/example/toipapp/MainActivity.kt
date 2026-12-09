@@ -48,6 +48,19 @@ class MainActivity : AppCompatActivity() {
         endpointField=endpoint
         val panel=(findViewById<ScrollView>(R.id.main).getChildAt(0) as LinearLayout)
         panel.addView(endpoint,panel.indexOfChild(login),LinearLayout.LayoutParams(-1,-2))
+        if (BackgroundAuth.exists(this)) {
+            val offline = Button(this).apply { text = "Войти без API (сохранённые данные)" }
+            panel.addView(offline, panel.indexOfChild(submit) + 1, LinearLayout.LayoutParams(-1,-2))
+            offline.setOnClickListener {
+                val saved = BackgroundAuth.load(applicationContext)
+                if (saved == null || saved.session.serverUrl != endpoint.text.toString().trim().trimEnd('/')) {
+                    Toast.makeText(this, "Выберите адрес сервера сохранённой учётной записи", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                AppSession.loginOffline(applicationContext)
+                openRepairs()
+            }
+        }
         submit.setOnClickListener {
             val email=login.text.toString().trim()
             val pass=password.text.toString()

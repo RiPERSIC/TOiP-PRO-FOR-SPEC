@@ -13,8 +13,7 @@ public sealed class FormDraftStore
     public FormDraftStore(string? directory = null)
     {
         _directory = directory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ToirProf",
+            DesktopPaths.Root(Environment.SpecialFolder.LocalApplicationData),
             "drafts");
     }
 

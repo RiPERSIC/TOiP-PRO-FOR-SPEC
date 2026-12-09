@@ -50,7 +50,7 @@
                 <DataTemplate x:DataType="vm:MenuItemViewModel">
                   <Button Classes="nav" Classes.selected="{Binding IsSelected}"
                           IsVisible="{Binding IsVisible}"
-                          Command="{Binding OpenCommand}"
+                          AutomationProperties.AutomationId="{Binding Route}" Command="{Binding OpenCommand}"
                           Content="{Binding Label}"
                           Margin="0,1" />
                 </DataTemplate>
@@ -60,7 +60,7 @@
 
           <StackPanel Grid.Row="3" Spacing="8" Margin="0,14,0,0">
             <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding IsBusy}" />
-            <Button Classes="nav" Command="{Binding LogoutCommand}" Content="Выйти из системы" />
+            <Button Classes="nav" AutomationProperties.AutomationId="logout" Command="{Binding LogoutCommand}" Content="Выйти из системы" />
             <TextBlock Text="{Binding AppVersion, StringFormat='Версия {0}'}" Foreground="{StaticResource SidebarMutedBrush}"
                        FontSize="10" Margin="16,0,0,0" />
           </StackPanel>
@@ -72,7 +72,7 @@
                 BorderThickness="0,0,0,1" Padding="26,0">
           <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" VerticalAlignment="Center">
             <StackPanel VerticalAlignment="Center" Spacing="1">
-              <TextBlock Text="{Binding PageTitle}" FontSize="19" FontWeight="SemiBold" />
+              <TextBlock AutomationProperties.AutomationId="page_title" Text="{Binding PageTitle}" FontSize="19" FontWeight="SemiBold" />
               <ItemsControl ItemsSource="{Binding Breadcrumbs}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
@@ -119,7 +119,8 @@
               </Grid>
             </Button>
 
-            <Button Grid.Column="3" Classes="ghost" Command="{Binding RefreshCommand}" Content="Обновить" Margin="0,0,8,0" />
+            <Button Grid.Column="3" Classes="ghost" Command="{Binding RefreshCommand}" Content="Обновить" Margin="0,0,8,0"
+                    IsEnabled="{Binding IsNotBusy}" AutomationProperties.AutomationId="shell_refresh" />
 
             <Button Grid.Column="4" x:Name="ProfileButton" Classes="ghost" Padding="6"
                     Command="{Binding ToggleProfileMenuCommand}" ToolTip.Tip="Меню профиля">
@@ -148,7 +149,7 @@
                   <Border Classes="separator" Margin="4,4" />
                   <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                           Foreground="{StaticResource DangerBrush}" Content="Выход"
-                          Command="{Binding LogoutCommand}" />
+                          AutomationProperties.AutomationId="profile_logout" Command="{Binding LogoutCommand}" />
                 </StackPanel>
               </Border>
             </Popup>

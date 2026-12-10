@@ -78,6 +78,36 @@ python test\web\run.py --headed --slowmo 500
 Окно откроется само (Edge или Chrome), тесты пройдут по всем 10 сценариям и
 закроют его в конце. Без `--slowmo` шаги выполняются быстро.
 
+### Совсем как в обычном браузере
+
+Если нужно, чтобы открылся обычный Edge/Chrome и клики шли прямо в его окне:
+
+```cmd
+python test\web\live.py
+```
+
+Скрипт запускает браузер, подключается к нему через порт отладки, выполняет
+все проверки в этом же окне и **оставляет окно открытым**. Можно смотреть,
+листать вкладки и проверить результат руками.
+
+Другой браузер, замедление, закрыть после прогона:
+
+```cmd
+python test\web\live.py --browser chrome
+python test\web\live.py --slowmo 700
+python test\web\live.py --close
+```
+
+Если браузер уже открыт с портом отладки, можно подключиться без запуска:
+
+```cmd
+msedge.exe --remote-debugging-port=9222 --user-data-dir=C:\Temp\edge-debug https://toip-pro-for-spec-web.onrender.com
+python test\web\live.py --attach
+```
+
+Профиль `test/web/.live-profile` очищается перед каждым запуском. Чтобы
+сохранить вход между запусками, добавьте `--keep-profile`.
+
 Linux / macOS:
 
 ```bash

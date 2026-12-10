@@ -1,4 +1,5 @@
 .venv/
+.live-profile/
 __pycache__/
 .pytest_cache/
 artifacts/

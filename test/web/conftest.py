@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import sync_playwright
 
-from settings import BASE_URL, EMAIL, PASSWORD, HEADLESS, SLOWMO
+from settings import BASE_URL, EMAIL, PASSWORD, HEADLESS, SLOWMO, CDP_URL
 
 # Лимит API — 100 запросов в минуту на пользователя. Держимся ниже, чтобы
 # длинный прогон не упирался в 429 и не ждал ответа впустую.
@@ -58,7 +58,13 @@ def pytest_configure(config):
     print("\n" + "=" * 72)
     print("ТОиР-Проф · браузерные проверки веб-интерфейса")
     print("Сайт:", BASE_URL)
-    print("Режим:", "без окна (headless)" if HEADLESS else "с окном браузера")
+    if CDP_URL:
+        mode = "подключение к открытому окну браузера (CDP)"
+    elif HEADLESS:
+        mode = "без окна (headless)"
+    else:
+        mode = "с окном браузера"
+    print("Режим:", mode)
     if SLOWMO:
         print("Замедление действий:", f"{SLOWMO} мс")
     print("=" * 72 + "\n", flush=True)
@@ -123,6 +129,13 @@ def pw():
 
 @pytest.fixture(scope="session")
 def browser(pw):
+    if CDP_URL:
+        instance = pw.chromium.connect_over_cdp(CDP_URL)
+        print(f"[БРАУЗЕР] подключён к открытому окну: {CDP_URL}", flush=True)
+        yield instance
+        # Браузер пользователя не закрываем: отключаемся от него.
+        return
+
     errors: list[str] = []
     instance = None
     chosen = ""
@@ -168,6 +181,17 @@ def attach_console(page, sink: list[str]) -> None:
 
 @pytest.fixture(scope="session")
 def context(browser, guard):
+    if CDP_URL:
+        if not browser.contexts:
+            raise RuntimeError(
+                "В подключённом браузере нет ни одного контекста. "
+                "Откройте в нём хотя бы одну вкладку."
+            )
+        ctx = browser.contexts[0]
+        ctx.on("request", guard.note)
+        yield ctx
+        return
+
     ctx = browser.new_context(
         viewport={"width": 1440, "height": 1000},
         locale="ru-RU",
@@ -185,8 +209,17 @@ def context(browser, guard):
 def page(context, console_errors):
     from ui import login
 
-    page = context.new_page()
+    if CDP_URL and context.pages:
+        page = context.pages[0]
+        try:
+            page.set_viewport_size({"width": 1440, "height": 1000})
+        except Exception:  # noqa: BLE001 - размер окна не критичен для проверок
+            pass
+    else:
+        page = context.new_page()
+    page.route("**/api/v1/events*", lambda route: route.fulfill(status=204))
     attach_console(page, console_errors)
     login(page)
     yield page
-    page.close()
+    if not CDP_URL:
+        page.close()

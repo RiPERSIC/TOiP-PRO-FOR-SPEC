@@ -13,7 +13,12 @@ def login(page: Page, email: str = EMAIL, password: str = PASSWORD) -> None:
     """Входит через настоящую форму на странице /login."""
     print(f"  Вход в систему: {email}", flush=True)
     page.goto(BASE_URL + "/login", wait_until="domcontentloaded")
-    page.wait_for_selector("#login-email", timeout=60_000)
+    page.wait_for_selector("#login-email, .ui-kpi", timeout=60_000)
+
+    if page.locator("#login-email").count() == 0:
+        print("  Сессия уже активна, форма входа не нужна", flush=True)
+        return
+
     page.fill("#login-email", email)
     page.fill("#login-password", password)
     page.click("button[type=submit]")

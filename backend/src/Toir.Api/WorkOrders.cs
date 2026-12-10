@@ -53,6 +53,21 @@ public static class WorkOrders
             return await Domain.OrderWire(c, w.Str("id"));
         }, status: 201, idempotent: true);
         api.Map(g, "GET", "/work-orders/{item_id}", Detail);
+        api.Map(g, "POST", "/work-orders/{item_id}/description", async c =>
+        {
+            c.Require("admin", "engineer", "master", "brigade_member");
+            c.Body.Allowed("description expectedDescription");
+            var description = c.Body.Text("description", true, 500)!;
+            var expected = c.Body.Text("expectedDescription", true, 500)!;
+            var order = await Domain.Order(c, c.Id, true);
+            if (order.Str("status") is "completed" or "closed" or "cancelled")
+                throw new ApiError(409, "Завершённую заявку нельзя изменить");
+            if (order.Str("description") != expected)
+                throw new ApiError(409, "Описание заявки уже изменилось. Откройте её заново");
+            await c.Db.Update("work_orders", c.Id, new Row { ["description"] = description });
+            c.Emit("work_order", c.Id, "updated");
+            return await Domain.OrderWire(c, c.Id);
+        });
         api.Map(g, "PUT", "/work-orders/{item_id}", async c =>
         {
             c.Require("admin", "engineer", "master");

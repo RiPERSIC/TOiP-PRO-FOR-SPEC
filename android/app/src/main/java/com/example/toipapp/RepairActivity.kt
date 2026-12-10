@@ -15,8 +15,10 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -34,6 +36,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.floatingactionbutton.FloatingActionButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -44,12 +47,13 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.UUID
 import org.json.JSONObject
+import org.json.JSONArray
 
 
 class RepairActivity : AppCompatActivity() {
     companion object { private val captureLock = Any() }
     private lateinit var content: LinearLayout
-    private lateinit var root: LinearLayout
+    private lateinit var root: FrameLayout
     private var selectedId: String? = null
     private var queueVisible = false
     private var busy = false
@@ -61,6 +65,8 @@ class RepairActivity : AppCompatActivity() {
     private var activeReportDialog: AlertDialog? = null
     private var savingPhoto = false
     private var recoveryDialogShowing = false
+    private val chatHistory = mutableListOf<Pair<String, String>>()
+    private var pendingEdit: JSONObject? = null
     private val session get() = AppSession.current
 
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -95,17 +101,45 @@ class RepairActivity : AppCompatActivity() {
         enableEdgeToEdge()
         queueVisible = savedInstanceState?.getBoolean("queue_visible") ?: false
         restoreReport = savedInstanceState?.getBoolean("report_open") ?: false
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#F0EDE4")) }
+        savedInstanceState?.getString("chat_history")?.let { saved ->
+            try {
+                val messages = JSONArray(saved)
+                for (i in 0 until messages.length()) {
+                    val message = messages.getJSONObject(i)
+                    chatHistory.add(message.getString("role") to message.getString("text"))
+                }
+            } catch (_: Exception) { chatHistory.clear() }
+        }
+        root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#F0EDE4")) }
         val scroll = ScrollView(this).apply { isFillViewport = true }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(24))
+            setPadding(dp(16), dp(72), dp(16), dp(104))
         }
         val centered = LinearLayout(this).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
         centered.addView(content, LinearLayout.LayoutParams(
             minOf(resources.displayMetrics.widthPixels, dp(880)), ViewGroup.LayoutParams.WRAP_CONTENT))
         scroll.addView(centered)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        val menuButton = MaterialButton(this).apply {
+            text = "☰"; textSize = 25f; contentDescription = "Открыть меню"
+            backgroundTintList = ColorStateList.valueOf(Color.parseColor("#2563EB"))
+            setTextColor(Color.WHITE); cornerRadius = dp(8)
+        }
+        root.addView(menuButton, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(12); rightMargin = dp(16)
+        })
+        menuButton.setOnClickListener { showMenu(menuButton) }
+        val chatButton = FloatingActionButton(this).apply {
+            contentDescription = "Открыть чат с ИИ помощником"
+            backgroundTintList = ColorStateList.valueOf(Color.parseColor("#D62465"))
+            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            setImageResource(R.drawable.ic_chat_bot)
+            setOnClickListener { chatDialog() }
+        }
+        root.addView(chatButton, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.BOTTOM or Gravity.END).apply {
+            bottomMargin = dp(20); rightMargin = dp(20)
+        })
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val edges = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
@@ -227,6 +261,9 @@ class RepairActivity : AppCompatActivity() {
         outState.putString("photo_order", pendingPhotoOrder)
         outState.putString("photo_kind", pendingPhotoKind.name)
         outState.putBoolean("report_open", activeReportDialog?.isShowing == true || restoreReport)
+        outState.putString("chat_history", JSONArray().apply {
+            chatHistory.takeLast(30).forEach { (role, message) -> put(JSONObject().put("role", role).put("text", message)) }
+        }.toString())
         super.onSaveInstanceState(outState)
     }
 
@@ -238,6 +275,36 @@ class RepairActivity : AppCompatActivity() {
         finish()
     }
 
+    private fun showMenu(anchor: View) {
+        val menu = PopupMenu(this, anchor)
+        if (selectedId != null || queueVisible) menu.menu.add(0, 1, 0, "К списку заявок")
+        menu.menu.add(0, 2, 1, "Уведомления")
+        menu.menu.add(0, 3, 2, "Очередь изменений")
+        menu.menu.add(0, 4, 3, "Синхронизировать")
+        if (!NotificationCenter.enabled(this)) menu.menu.add(0, 5, 4, "Разрешить уведомления")
+        menu.menu.add(0, 6, 5, "Выйти")
+        menu.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> { selectedId = null; queueVisible = false; render() }
+                2 -> serverNotifications()
+                3 -> { selectedId = null; queueVisible = true; render() }
+                4 -> mutate { repo, current -> repo.sync(current) }
+                5 -> requestNotifications()
+                6 -> {
+                    AppSession.logout(applicationContext)
+                    CrewSync.cancel(applicationContext)
+                    getSharedPreferences("report_drafts", MODE_PRIVATE).edit().clear().apply()
+                    NotificationManagerCompat.from(this).cancelAll()
+                    chatHistory.clear(); pendingEdit = null
+                    selectedId = null; queueVisible = false
+                    login()
+                }
+            }
+            true
+        }
+        menu.show()
+    }
+
     private fun render() {
         val user = session ?: run { login(); return }
         if (busy) { refreshRequested = true; return }
@@ -245,19 +312,6 @@ class RepairActivity : AppCompatActivity() {
         busy = true
         content.removeAllViews()
         heading("ТОиР-Проф")
-        text(if (user.role == CrewRole.FOREMAN) "Бригадир" else "Участник бригады")
-        button("ИИ помощник") { assistantDialog(selectedId) }
-        button("Выйти") {
-            AppSession.logout(applicationContext)
-            CrewSync.cancel(applicationContext)
-            getSharedPreferences("report_drafts", MODE_PRIVATE).edit().clear().apply()
-            NotificationManagerCompat.from(this).cancelAll()
-            selectedId = null; queueVisible = false
-            login()
-        }
-        if (selectedId != null || queueVisible) button("К списку заявок") {
-            selectedId = null; queueVisible = false; render()
-        }
         val loading = text("Чтение локальных данных…")
         val orderId = selectedId
         val showQueue = queueVisible
@@ -295,13 +349,8 @@ class RepairActivity : AppCompatActivity() {
 
     private fun orders(orders: List<RepairOrder>, operations: List<RepairOperation>) {
         heading("Заявки моей бригады")
-        button("Уведомления") { serverNotifications() }
-        if (!NotificationCenter.enabled(this)) {
-            text("Уведомления отключены. Включите их, чтобы получать сообщения о новых заявках и изменениях статусов.")
-            button("Разрешить уведомления") { requestNotifications() }
-        }
         val waiting = operations.count { it.state != QueueState.SYNCED }
-        button("Очередь изменений ($waiting)") { queueVisible = true; render() }
+        if (waiting > 0) text("Ожидают синхронизации: $waiting")
         if (orders.isEmpty()) {
             text("Вашей бригаде пока не назначены заявки.")
         }
@@ -356,8 +405,6 @@ class RepairActivity : AppCompatActivity() {
         data.materials.forEach { material -> button(material.title) { showMaterial(material) } }
         if (data.materials.isEmpty()) text("Сохранённых материалов в кеше нет.")
 
-        button("Уведомления бригады") { serverNotifications() }
-        button("Очередь изменений") { selectedId = null; queueVisible = true; render() }
         if (restoreReport && order.status == OrderStatus.IN_PROGRESS) {
             restoreReport = false
             openReport(order)
@@ -557,20 +604,94 @@ class RepairActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun assistantDialog(orderId: String?) {
-        val question = EditText(this).apply {
-            hint = "Задайте вопрос о заявке"
-            minLines = 2; maxLines = 5
+    private fun chatDialog() {
+        val user = session ?: run { login(); return }
+        val messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
+        val scroll = ScrollView(this).apply { addView(messages); isFillViewport = true }
+        val input = EditText(this).apply { hint = "Напишите сообщение"; minLines = 1; maxLines = 4 }
+        val send = dialogButton("Отправить") { }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(scroll, LinearLayout.LayoutParams(-1, dp(350)))
+            addView(input, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(12); rightMargin = dp(12) })
+            addView(send, LinearLayout.LayoutParams(-1, -2).apply { leftMargin = dp(12); rightMargin = dp(12) })
         }
-        AlertDialog.Builder(this).setTitle("ИИ помощник")
-            .setView(question).setNegativeButton("Отмена", null)
-            .setPositiveButton("Спросить") { _, _ ->
-                val value = question.text.toString().trim()
-                if (value.isNotEmpty()) askAssistant("question", orderId, null, value) { answer ->
-                    AlertDialog.Builder(this).setTitle("Ответ помощника").setMessage(answer)
-                        .setPositiveButton("Закрыть", null).show()
-                }
-            }.show()
+        val dialog = AlertDialog.Builder(this).setTitle("Чат с ИИ помощником")
+            .setView(body).setNegativeButton("Закрыть", null).create()
+
+        fun redraw() {
+            messages.removeAllViews()
+            if (chatHistory.isEmpty()) messages.addView(TextView(this).apply {
+                text = "Спросите о работе системы или откройте заявку и попросите изменить её описание. Сохранение выполняется после вашего подтверждения."
+                textSize = 16f; setPadding(dp(8), dp(8), dp(8), dp(8))
+            })
+            chatHistory.forEach { (role, value) ->
+                messages.addView(TextView(this).apply {
+                    text = (if (role == "user") "Вы: " else "Помощник: ") + value
+                    textSize = 16f
+                    setTextColor(Color.parseColor("#191813"))
+                    setBackgroundColor(Color.parseColor(if (role == "user") "#E5ECF2" else "#FFFFFF"))
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+            }
+            pendingEdit?.let { proposal ->
+                messages.addView(TextView(this).apply {
+                    text = "Новое описание заявки:\n${proposal.optString("description")}"; textSize = 16f
+                    setPadding(dp(12), dp(8), dp(12), dp(8))
+                })
+                messages.addView(dialogButton("Сохранить описание заявки") {
+                    if (selectedId != proposal.optString("orderId")) {
+                        toast("Откройте нужную заявку заново"); return@dialogButton
+                    }
+                    lifecycleScope.launch {
+                        try {
+                            val id = proposal.getString("orderId")
+                            val body = JSONObject().put("description", proposal.getString("description"))
+                                .put("expectedDescription", proposal.getString("expectedDescription"))
+                            withContext(Dispatchers.IO) {
+                                ApiClient.request("POST", "/work-orders/$id/description", body, session = user)
+                                ApiRepairRepository(applicationContext).use { it.order(user, id) }
+                            }
+                            pendingEdit = null
+                            chatHistory.add("model" to "Описание заявки сохранено.")
+                            redraw(); render()
+                        } catch (cancelled: CancellationException) { throw cancelled }
+                        catch (error: Exception) { if (!expiredSession(error)) toast(error.message ?: "Не удалось изменить заявку") }
+                    }
+                })
+            }
+            scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        }
+
+        send.setOnClickListener {
+            val question = input.text.toString().trim()
+            if (question.isEmpty()) { input.error = "Напишите сообщение"; return@setOnClickListener }
+            val history = JSONArray().apply {
+                chatHistory.takeLast(12).forEach { (role, value) -> put(JSONObject().put("role", role).put("text", value)) }
+            }
+            chatHistory.add("user" to question)
+            pendingEdit = null
+            input.text.clear(); send.isEnabled = false; redraw()
+            lifecycleScope.launch {
+                try {
+                    val request = JSONObject().put("mode", "chat").put("question", question).put("history", history)
+                    selectedId?.let { request.put("orderId", it) }
+                    val response = withContext(Dispatchers.IO) {
+                        ApiClient.request("POST", "/assistant", request, session = user) as JSONObject
+                    }
+                    if (session !== user || !dialog.isShowing) return@launch
+                    chatHistory.add("model" to response.getString("answer"))
+                    pendingEdit = response.optJSONObject("editProposal")
+                    redraw()
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (error: Exception) {
+                    if (!expiredSession(error)) {
+                        chatHistory.add("model" to (error.message ?: "Помощник недоступен")); redraw()
+                    }
+                } finally { send.isEnabled = true }
+            }
+        }
+        redraw(); dialog.show()
     }
 
     private fun askAssistant(mode: String, orderId: String?, draft: String?, question: String?, onAnswer: (String) -> Unit) {

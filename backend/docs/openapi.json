@@ -11096,12 +11096,38 @@
         }
       }
     },
+    "/api/v1/work-orders/{item_id}/description": {
+      "post": {
+        "tags": ["Work orders"],
+        "summary": "Confirm an edit to an accessible open work order description",
+        "operationId": "order_description_confirm",
+        "security": [{"HTTPBearer": []}],
+        "parameters": [{"name": "item_id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object",
+            "properties": {
+              "description": {"type": "string", "maxLength": 500},
+              "expectedDescription": {"type": "string", "maxLength": 500}
+            },
+            "required": ["description", "expectedDescription"]
+          }}}
+        },
+        "responses": {
+          "200": {"description": "Updated work order"},
+          "401": {"description": "Unauthorized"},
+          "404": {"description": "Order outside user scope"},
+          "409": {"description": "Order closed or description changed"}
+        }
+      }
+    },
     "/api/v1/assistant": {
       "post": {
         "tags": [
           "Assistant"
         ],
-        "summary": "Ask Gemini about accessible work orders or rewrite a report draft",
+        "summary": "Chat about accessible work orders, propose an edit, or rewrite a report draft",
         "operationId": "assistant_ask",
         "security": [
           {
@@ -11119,6 +11145,7 @@
                     "type": "string",
                     "enum": [
                       "question",
+                      "chat",
                       "rewrite_report"
                     ]
                   },
@@ -11132,6 +11159,17 @@
                   "draft": {
                     "type": "string",
                     "maxLength": 5000
+                  },
+                  "history": {
+                    "type": "array",
+                    "maxItems": 12,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "role": {"type": "string", "enum": ["user", "model"]},
+                        "text": {"type": "string", "maxLength": 1000}
+                      }
+                    }
                   }
                 },
                 "required": [
@@ -11157,6 +11195,11 @@
                       "properties": {
                         "answer": {
                           "type": "string"
+                        },
+                        "editProposal": {
+                          "type": "object",
+                          "nullable": true,
+                          "description": "Description proposal requiring explicit confirmation before saving"
                         }
                       }
                     },

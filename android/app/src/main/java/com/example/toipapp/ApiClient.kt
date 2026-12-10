@@ -186,7 +186,7 @@ object ApiClient {
         }
         require(snapshot.first.isNotBlank()) { "Адрес API не задан" }
         val connection = (URL(snapshot.first + path).openConnection() as HttpURLConnection).apply {
-            requestMethod = method; connectTimeout = 10000; readTimeout = 20000
+            requestMethod = method; connectTimeout = 10000; readTimeout = if (path == "/assistant") 55000 else 20000
             setRequestProperty("Accept", "application/json")
             if (authenticated) setRequestProperty("Authorization", "Bearer ${snapshot.second}")
         }

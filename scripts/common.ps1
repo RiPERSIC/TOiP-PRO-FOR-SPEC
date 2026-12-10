@@ -24,7 +24,11 @@ function Get-StoredPath([string]$Path) {
 }
 function Get-VersionSortKey([string]$Name) {
     $match = [regex]::Match($Name, '^\d+(\.\d+)*')
-    if ($match.Success) { return [version]$match.Value }
+    if ($match.Success) {
+        $value = $match.Value
+        if ($value -notmatch '\.') { $value += '.0' }
+        return [version]$value
+    }
     return [version]'0.0'
 }
 function Find-PostgresBin {

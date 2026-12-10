@@ -6,18 +6,32 @@ namespace Toir.Api;
 
 public static class Assistant
 {
-    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(30) };
+    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(45) };
 
     public static void Map(Api api, RouteGroupBuilder group) => api.Map(group, "POST", "/assistant", Ask);
 
     private static async Task<object?> Ask(Call call)
     {
-        call.Body.Allowed("mode question orderId draft");
+        call.Body.Allowed("mode question orderId draft history");
         var mode = call.Body.Text("mode", true, 20);
-        if (mode is not ("question" or "rewrite_report")) throw new ApiError(400, "Неизвестный режим помощника");
-        var question = call.Body.Text("question", mode == "question", 1000);
+        if (mode is not ("question" or "chat" or "rewrite_report")) throw new ApiError(400, "Неизвестный режим помощника");
+        var question = call.Body.Text("question", mode is "question" or "chat", 1000);
         var draft = call.Body.Text("draft", mode == "rewrite_report", 5000);
         var orderId = call.Body.Text("orderId", false, 80);
+        var history = new JsonArray();
+        if (call.Body.ContainsKey("history"))
+        {
+            if (mode != "chat" || call.Body["history"] is not JsonArray messages || messages.Count > 12)
+                throw new ApiError(400, "История чата должна содержать не более 12 сообщений");
+            foreach (var item in messages)
+            {
+                if (item is not JsonObject message) throw new ApiError(400, "Некорректное сообщение чата");
+                message.Allowed("role text");
+                var role = message.Enum("role", "user model");
+                var messageText = message.Text("text", true, 1000)!;
+                history.Add(new JsonObject { ["role"] = role, ["parts"] = new JsonArray(new JsonObject { ["text"] = messageText }) });
+            }
+        }
         Row? order = null;
         if (orderId is not null) order = await Domain.Order(call, orderId);
         if (mode == "rewrite_report" && order is null) throw new ApiError(400, "Для отчёта нужна заявка");
@@ -40,20 +54,21 @@ public static class Assistant
                 string.Join("\n", recent.Select(x => $"{x.Str("number")}: {x.Str("description")}; статус {x.Str("status")}"));
         }
         else context = $"Заявка {order.Str("number")}; описание: {order.Str("description")}; статус: {order.Str("status")}; текущий отчёт: {order.Str("report")}.";
-        var instruction = mode == "rewrite_report"
-            ? "Перепиши черновик отчёта по-русски ясно и профессионально. Не добавляй факты, работы, материалы или результаты, которых нет в черновике. Верни только новый текст отчёта, максимум 5000 символов."
-            : "Отвечай по-русски на вопрос о заявке и работе системы. Используй только данные заявки ниже. Если сведений недостаточно, прямо скажи об этом. Не выдумывай данные базы.";
+        var instruction = mode switch
+        {
+            "rewrite_report" => "Перепиши черновик отчёта по-русски ясно и профессионально. Не добавляй факты, работы, материалы или результаты, которых нет в черновике. Верни только новый текст отчёта, максимум 5000 символов.",
+            "chat" => "Ты чат-помощник ТОиР-Проф. Отвечай по-русски, веди диалог с учётом истории. Используй только приведённые данные базы; если их недостаточно, прямо скажи об этом. Если пользователь просит изменить описание открытой заявки, предложи новый текст до 500 символов без выдуманных фактов. Верни JSON объект с полями answer (текст ответа) и proposedDescription (новое описание или null). При отсутствии открытой заявки proposedDescription всегда null. Ты только предлагаешь изменение; сохранение выполняется отдельно после подтверждения пользователя.",
+            _ => "Отвечай по-русски на вопрос о заявке и работе системы. Используй только данные заявки ниже. Если сведений недостаточно, прямо скажи об этом. Не выдумывай данные базы."
+        };
         var prompt = mode == "rewrite_report" ? $"{context}\nЧерновик: {draft}" : $"{context}\nВопрос: {question}";
+        history.Add(new JsonObject { ["role"] = "user", ["parts"] = new JsonArray(new JsonObject { ["text"] = prompt }) });
         var payload = new JsonObject
         {
             ["systemInstruction"] = new JsonObject { ["parts"] = new JsonArray(new JsonObject { ["text"] = instruction }) },
-            ["contents"] = new JsonArray(new JsonObject
-            {
-                ["role"] = "user",
-                ["parts"] = new JsonArray(new JsonObject { ["text"] = prompt })
-            }),
-            ["generationConfig"] = new JsonObject { ["maxOutputTokens"] = 1200 }
+            ["contents"] = history,
+            ["generationConfig"] = new JsonObject { ["maxOutputTokens"] = 1600 }
         };
+        if (mode == "chat") ((JsonObject)payload["generationConfig"]!)["responseMimeType"] = "application/json";
         using var request = new HttpRequestMessage(HttpMethod.Post,
             $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");
         request.Headers.Add("x-goog-api-key", key);
@@ -66,6 +81,17 @@ public static class Assistant
             var parts = json?["candidates"]?[0]?["content"]?["parts"] as JsonArray;
             var answer = parts is null ? null : string.Join("\n", parts.Select(p => p?["text"]?.GetValue<string>()).Where(p => !string.IsNullOrWhiteSpace(p))).Trim();
             if (string.IsNullOrWhiteSpace(answer)) throw new ApiError(502, "ИИ сервис вернул пустой ответ");
+            if (mode == "chat")
+            {
+                JsonObject? chat;
+                try { chat = JsonNode.Parse(answer) as JsonObject; }
+                catch (JsonException) { chat = null; }
+                if (chat is null) throw new ApiError(502, "Gemini API вернул некорректный ответ чата");
+                var reply = chat.Text("answer", true, 5000)!;
+                var proposal = order is null ? null : chat.Text("proposedDescription", false, 500);
+                if (proposal?.Length == 0) proposal = null;
+                return new { answer = reply, editProposal = proposal is null ? null : new { orderId, description = proposal, expectedDescription = order!.Str("description") } };
+            }
             return new { answer = answer.Length > 5000 ? answer[..5000] : answer };
         }
         catch (HttpRequestException) { throw new ApiError(502, "Нет соединения с ИИ сервисом"); }

@@ -994,6 +994,27 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
     }
 
     [Fact]
+    public async Task BrigadeMemberCanConfirmDescriptionEditOnlyForOwnOpenOrder()
+    {
+        var admin = await Token();
+        var order = await Create(admin);
+        var id = order["id"]!.GetValue<string>();
+        await Send("POST", $"work-orders/{id}/assign", new { brigadeId = "BR-1" }, token: admin);
+        var member = await Token("volkov");
+        var foreign = await Token("morozov");
+        var original = order["description"]!.GetValue<string>();
+        var edit = new { description = "Проверить привод и устранить дефект", expectedDescription = original };
+
+        await Send("POST", $"work-orders/{id}/description", edit, status: 404, token: foreign);
+        var changed = await Send("POST", $"work-orders/{id}/description", edit, token: member);
+        Assert.Equal(edit.description, changed["data"]!["description"]!.GetValue<string>());
+        await Send("POST", $"work-orders/{id}/description", edit, status: 409, token: member);
+        await Send("POST", $"work-orders/{id}/start", token: member);
+        await Send("POST", $"work-orders/{id}/complete", new { report = "Работа выполнена" }, token: member);
+        await Send("POST", $"work-orders/{id}/description", new { description = "Позднее изменение", expectedDescription = edit.description }, status: 409, token: member);
+    }
+
+    [Fact]
     public async Task BrigadeMemberSeesOwnSchedules()
     {
         var member = await Token("kuznetsov");
@@ -1263,7 +1284,7 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
             foreach (var (method, _) in item!.AsObject())
                 if (new[] { "get", "post", "put", "delete", "patch" }.Contains(method))
                     Assert.Contains(registered, x => x.Method == method.ToUpperInvariant() && Normalize(x.Path) == Normalize(path[7..]));
-        Assert.Equal(76, registered.Count);
+        Assert.Equal(77, registered.Count);
     }
 
     [Fact]

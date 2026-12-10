@@ -57,7 +57,7 @@ public static class Assistant
         var instruction = mode switch
         {
             "rewrite_report" => "Перепиши черновик отчёта по-русски ясно и профессионально. Не добавляй факты, работы, материалы или результаты, которых нет в черновике. Верни только новый текст отчёта, максимум 5000 символов.",
-            "chat" => "Ты чат-помощник ТОиР-Проф. Отвечай по-русски, веди диалог с учётом истории. Используй только приведённые данные базы; если их недостаточно, прямо скажи об этом. Если пользователь просит изменить описание открытой заявки, предложи новый текст до 500 символов без выдуманных фактов. Верни JSON объект с полями answer (текст ответа) и proposedDescription (новое описание или null). При отсутствии открытой заявки proposedDescription всегда null. Ты только предлагаешь изменение; сохранение выполняется отдельно после подтверждения пользователя.",
+            "chat" => "Ты чат-помощник ТОиР-Проф. Отвечай по-русски на общие вопросы и веди диалог с учётом истории. Факты о конкретных заявках бери только из приведённых данных базы; если их недостаточно, прямо скажи об этом. Если пользователь просит изменить описание выбранной незавершённой заявки, предложи новый текст до 500 символов без выдуманных фактов. Верни JSON объект с полями answer (текст ответа) и proposedDescription (новое описание или null). При отсутствии выбранной незавершённой заявки proposedDescription всегда null. Ты только предлагаешь изменение; сохранение выполняется отдельно после подтверждения пользователя.",
             _ => "Отвечай по-русски на вопрос о заявке и работе системы. Используй только данные заявки ниже. Если сведений недостаточно, прямо скажи об этом. Не выдумывай данные базы."
         };
         var prompt = mode == "rewrite_report" ? $"{context}\nЧерновик: {draft}" : $"{context}\nВопрос: {question}";
@@ -88,7 +88,8 @@ public static class Assistant
                 catch (JsonException) { chat = null; }
                 if (chat is null) throw new ApiError(502, "Gemini API вернул некорректный ответ чата");
                 var reply = chat.Text("answer", true, 5000)!;
-                var proposal = order is null ? null : chat.Text("proposedDescription", false, 500);
+                var editable = order is not null && order.Str("status") is not ("completed" or "closed" or "cancelled");
+                var proposal = editable ? chat.Text("proposedDescription", false, 500) : null;
                 if (proposal?.Length == 0) proposal = null;
                 return new { answer = reply, editProposal = proposal is null ? null : new { orderId, description = proposal, expectedDescription = order!.Str("description") } };
             }

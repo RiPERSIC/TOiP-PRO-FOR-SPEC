@@ -123,6 +123,10 @@ web-check.cmd                REM только браузер: вход, все �
 | `npm.cmd test` в `web\` | веб-клиент, 110 тестов |
 | `gradlew.bat :app:testDebugUnitTest` в `android\` | Android unit-тесты |
 | `web-check.cmd` | браузерный сценарий: вход, 8 вкладок, аналитика и фильтр цехов (нужен `start.cmd`) |
+| `test\web\.venv\Scripts\python test\web\run.py` | 10 браузерных проверок боевого сайта: клики по меню, KPI, таблицам, фильтрам и отчётам; по умолчанию Render, адрес меняется через `TOIR_WEB_URL` |
+
+Браузерные проверки `test/web` не требуют локального стенда и PowerShell:
+установка и запуск описаны в [test/web/README.md](test/web/README.md).
 
 `test.cmd` сам поднимает PostgreSQL, создаёт `toir_test_csharp` и выставляет
 `TEST_DATABASE_URL`. Имя тестовой базы обязано начинаться с `toir_test` —

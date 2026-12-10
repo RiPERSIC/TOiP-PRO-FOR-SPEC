@@ -159,7 +159,8 @@ object ApiClient {
             connection.outputStream.use { output ->
                 fun text(value: String) = output.write(value.toByteArray(Charsets.UTF_8))
                 for ((name, value) in mapOf("kind" to kind, "operationId" to operationId)) text("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n")
-                text("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"photo.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n")
+                val webp = file.extension.equals("webp", ignoreCase = true)
+                text("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"photo.${if (webp) "webp" else "jpg"}\"\r\nContent-Type: image/${if (webp) "webp" else "jpeg"}\r\n\r\n")
                 file.inputStream().use { it.copyTo(output) }
                 text("\r\n--$boundary--\r\n")
             }
@@ -186,7 +187,7 @@ object ApiClient {
         }
         require(snapshot.first.isNotBlank()) { "Адрес API не задан" }
         val connection = (URL(snapshot.first + path).openConnection() as HttpURLConnection).apply {
-            requestMethod = method; connectTimeout = 10000; readTimeout = if (path == "/assistant") 55000 else 20000
+            requestMethod = method; connectTimeout = 10000; readTimeout = if (path == "/assistant") 90000 else 20000
             setRequestProperty("Accept", "application/json")
             if (authenticated) setRequestProperty("Authorization", "Bearer ${snapshot.second}")
         }

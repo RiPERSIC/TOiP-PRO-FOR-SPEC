@@ -18,6 +18,8 @@ public static class Bootstrap
         await Apply(db, conn, tx, settings, "003", ["003_maintenance_hours.sql"]);
         await Apply(db, conn, tx, settings, "004", ["004_next_maintenance_hours.sql"]);
         await Apply(db, conn, tx, settings, "005", ["005_onec.sql"]);
+        await Apply(db, conn, tx, settings, "006", ["006_onec_bridge.sql"]);
+        await Apply(db, conn, tx, settings, "007", ["007_webp_photos.sql"]);
         await tx.CommitAsync();
     }
 

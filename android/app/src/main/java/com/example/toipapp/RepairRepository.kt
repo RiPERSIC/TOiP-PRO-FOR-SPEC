@@ -1,6 +1,8 @@
 package com.example.toipapp
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
@@ -159,12 +161,10 @@ class ApiRepairRepository(private val context: Context) : RepairRepository {
     }
 
     override fun addPhoto(session: CrewSession,id: String,path: String,kind: PhotoKind) = synchronized(lock) {
-        requireMember(session); val state=load(session); val row=requireRow(session,state,id); val file=File(path)
+        requireMember(session); val state=load(session); requireRow(session,state,id); val file=File(path)
         require(file.isFile && file.length()>0) { "Файл снимка отсутствует" }
         require(file.length()<=5L*1024*1024) { "Фотография превышает 5 МБ. Уменьшите качество съёмки и повторите." }
         if(state.getJSONArray("photos").objects().any { it.optString("path")==file.canonicalPath }) return@synchronized
-        val status=row.getString("status")
-        check(if(kind==PhotoKind.BEFORE) status in setOf("assigned","in_progress") else status in setOf("in_progress","completed")) { "Фото недоступно на этом этапе" }
         val photo=JSONObject().put("id",UUID.randomUUID().toString()).put("orderId",id).put("path",file.canonicalPath).put("kind",kind.name.lowercase()).put("createdAt",System.currentTimeMillis())
         state.getJSONArray("photos").put(photo)
         state.getJSONArray("operations").put(JSONObject().put("id",photo.getString("id")).put("orderId",id).put("type",OperationType.PHOTO.wire).put("body",photo).put("state","LOCAL").put("createdAt",System.currentTimeMillis()))
@@ -178,7 +178,8 @@ class ApiRepairRepository(private val context: Context) : RepairRepository {
             val dir=File(context.filesDir,"photos/${file(session).baseFile.nameWithoutExtension}").apply { mkdirs() }
             for (photo in remote.objects()) {
                 if(state.getJSONArray("photos").objects().any { it.optString("id")==photo.getString("id") || it.optString("serverId")==photo.getString("id") }) continue
-                val target=File(dir,"server-${photo.getString("id").replace(Regex("[^A-Za-z0-9-]"),"")}.jpg")
+                val suffix=when(photo.optString("mimeType")) { "image/webp" -> "webp"; "image/png" -> "png"; else -> "jpg" }
+                val target=File(dir,"server-${photo.getString("id").replace(Regex("[^A-Za-z0-9-]"),"")}.$suffix")
                 if(!target.exists()) ApiClient.download("/work-orders/$id/photos/${photo.getString("id")}/file",target,session)
                 photo.put("orderId",id).put("path",target.absolutePath).put("createdAt",timestamp(photo.optString("createdAt")) ?: 0L)
                 state.getJSONArray("photos").put(photo)
@@ -223,14 +224,25 @@ class ApiRepairRepository(private val context: Context) : RepairRepository {
         for (op in entries.objects()) {
             val id=op.getString("orderId")
             val entry=queueEntry(op)
-            if(entry.state==QueueState.CONFLICT) { blocked.add(id); continue }
+            // A failed photo can be retried after the server is updated or converted to JPEG below.
+            if(entry.state==QueueState.CONFLICT && entry.type!=OperationType.PHOTO) { blocked.add(id); continue }
             if(entry.state==QueueState.SYNCED || id in blocked) continue
             op.put("state","WAITING"); save(session,state)
             try {
                 val body=op.getJSONObject("body")
                 var result: Any?
                 if(entry.type==OperationType.PHOTO) {
-                    result=ApiClient.upload("/work-orders/$id/photos",File(body.getString("path")),body.getString("kind"),op.getString("id"),session)
+                    var photoFile=File(body.getString("path"))
+                    try {
+                        result=ApiClient.upload("/work-orders/$id/photos",photoFile,body.getString("kind"),op.getString("id"),session)
+                    } catch(error: ApiException) {
+                        if(error.status!=400 || !photoFile.extension.equals("webp",true)) throw error
+                        // Older servers accept JPEG/PNG only; keep the local WebP and retry
+                        // with the same operation ID so the upload remains idempotent.
+                        photoFile=jpegCopy(photoFile)
+                        body.put("path",photoFile.canonicalPath); save(session,state)
+                        result=ApiClient.upload("/work-orders/$id/photos",photoFile,body.getString("kind"),op.getString("id"),session)
+                    }
                 } else {
                     val server=(ApiClient.request("GET","/work-orders/$id",session=session) as JSONObject).getJSONObject("workOrder")
                     val settled=if(entry.type==OperationType.COMPLETE)
@@ -270,6 +282,19 @@ class ApiRepairRepository(private val context: Context) : RepairRepository {
     }
 
     override fun close() = Unit
+
+    private fun jpegCopy(source: File): File {
+        val bitmap=BitmapFactory.decodeFile(source.absolutePath) ?: throw IOException("Не удалось прочитать фото WebP")
+        val target=File(source.parentFile,source.nameWithoutExtension+".jpg")
+        val temp=File(source.parentFile,target.name+".part")
+        try {
+            temp.outputStream().use { require(bitmap.compress(Bitmap.CompressFormat.JPEG,82,it)) { "Не удалось преобразовать фото в JPEG" } }
+            require(temp.length() > 0 && temp.length() <= 5L*1024*1024) { "Фото JPEG превышает 5 МБ" }
+            if(target.exists()) target.delete()
+            check(temp.renameTo(target)) { "Не удалось сохранить фото JPEG" }
+            return target
+        } finally { bitmap.recycle(); temp.delete() }
+    }
 
     private fun parseStock(rows: JSONArray): List<StockMaterial> = rows.objects().mapNotNull { row ->
         if (row.has("isActive") && !row.optBoolean("isActive", true)) return@mapNotNull null

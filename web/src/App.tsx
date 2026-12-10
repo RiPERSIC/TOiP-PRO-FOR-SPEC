@@ -12,6 +12,7 @@ import EquipmentPage from './pages/equipment/EquipmentPage';
 import LoginPage from './pages/login/LoginPage';
 import ReferencesPage from './pages/references/ReferencesPage';
 import ReportsPage from './pages/reports/ReportsPage';
+import OneCPage from './pages/integrations/OneCPage';
 import SchedulePage from './pages/schedule/SchedulePage';
 import UsersPage from './pages/users/UsersPage';
 import WorkOrderDetailPage from './pages/workorders/WorkOrderDetailPage';
@@ -141,6 +142,7 @@ function AppRoutes() {
         <Route path="equipment" element={<EquipmentPage />} />
         <Route path="equipment/:id" element={<EquipmentDetailPage />} />
         <Route path="schedule" element={<SchedulePage />} />
+        <Route path="integrations/1c" element={<ProtectedRoute roles={['admin','engineer']}><OneCPage /></ProtectedRoute>} />
         <Route
           path="references"
           element={

@@ -14,7 +14,7 @@ public sealed record BreadcrumbItem(string Label, string? Route, bool IsCurrent)
 
 public sealed partial class ShellViewModel : ViewModelBase
 {
-    private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(5);
 
     private readonly IServiceProvider _services;
     private readonly IApiClient _api;
@@ -141,7 +141,7 @@ public sealed partial class ShellViewModel : ViewModelBase
     public bool HasUnreadNotifications => UnreadNotifications > 0;
     public string UnreadLabel => UnreadNotifications > 99 ? "99+" : UnreadNotifications.ToString();
     public bool HasUnlockError => !string.IsNullOrWhiteSpace(UnlockError);
-    public string IdleTimeoutLabel => "Блокировка через 15 секунд бездействия";
+    public string IdleTimeoutLabel => "Блокировка через 5 минут бездействия";
 
     partial void OnIsOnlineChanged(bool value)
     {

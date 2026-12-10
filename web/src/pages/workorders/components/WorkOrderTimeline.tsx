@@ -29,7 +29,7 @@ export function WorkOrderTimeline({ events, authorName }: WorkOrderTimelineProps
               <StatusBadge status={event.status} kind="work_order" />
               <span className="wo-timeline__time">{formatDateTime(event.changedAt)}</span>
             </div>
-            <div className="wo-timeline__author">{authorName(event.changedById)}</div>
+            <div className="wo-timeline__author">{event.changedByName || authorName(event.changedById)}</div>
             {event.comment ? <div className="wo-timeline__comment">{event.comment}</div> : null}
           </div>
         </li>

@@ -64,6 +64,9 @@ public sealed partial class WorkOrderDetailViewModel : PageViewModel, IParameter
     public string EquipmentInventory => Detail?.Equipment.InventoryNumber ?? "";
     public string BrigadeLabel => Detail?.Brigade is { } b ? $"{b.Code} · {b.Name}" : "Не назначена";
     public string CreatedByLabel => Detail?.CreatedBy is { } u ? $"{u.FullName} · {u.Position}" : "—";
+    public string AcceptedByLabel => Status == "closed"
+        ? Timeline.LastOrDefault(x => x.Status == "closed")?.ActorLabel ?? "Не указан"
+        : "Ещё не принята";
     public string PlannedRange => Order?.PlannedRange ?? "—";
     public string ActualRange => Order?.ActualRange ?? "—";
     public string DowntimeLabel => $"{Order?.DowntimeHours ?? 0:0.###} ч";
@@ -114,6 +117,7 @@ public sealed partial class WorkOrderDetailViewModel : PageViewModel, IParameter
         var detail = await _api.GetWorkOrderDetailAsync(Parameter, cancellationToken);
         Detail = detail;
         Replace(Timeline, detail.Timeline);
+        OnPropertyChanged(nameof(AcceptedByLabel));
         Replace(Materials, detail.Materials);
         OnPropertyChanged(nameof(MaterialsTotal));
 

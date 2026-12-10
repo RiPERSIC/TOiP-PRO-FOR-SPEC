@@ -10,8 +10,10 @@ public static class OneC
 {
     public static void Map(Api api, RouteGroupBuilder g)
     {
+        OneCBridge.Map(api, g);
         api.Map(g, "GET", "/integrations/1c/status", async c =>
         {
+            if (Environment.GetEnvironmentVariable("ONEC_LEGACY_DEMO") != "1") return await OneCBridge.Status(c);
             c.Require("admin", "engineer");
             var pending = await c.Db.One("SELECT count(*) n FROM material_usages u WHERE NOT EXISTS(SELECT 1 FROM onec_deliveries d WHERE d.usage_id=u.id)");
             var history = await c.Db.Query("SELECT id,created_at,result FROM integration_log WHERE system='1c' ORDER BY created_at DESC,id LIMIT 20");
@@ -22,6 +24,7 @@ public static class OneC
 
     private static async Task<object?> Sync(Call c)
     {
+        if (Environment.GetEnvironmentVariable("ONEC_LEGACY_DEMO") != "1") return await OneCBridge.Request(c);
         c.Require("admin", "engineer");
         c.Body.Allowed("");
         // One exchange at a time, including calls from the /api alias.

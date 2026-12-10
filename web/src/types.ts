@@ -175,6 +175,7 @@ export interface WorkOrderStatusEvent {
   workOrderId: string;
   status: WorkOrderStatus;
   changedById: string;
+  changedByName?: string;
   changedAt: string;
   comment?: string;
 }

@@ -55,7 +55,7 @@ public sealed class Server : IAsyncLifetime
     }
 }
 
-public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncLifetime
+public sealed partial class BackendTests(Server server) : IClassFixture<Server>, IAsyncLifetime
 {
     private HttpClient client = null!;
     public async Task InitializeAsync()
@@ -635,7 +635,7 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
     {
         var old = Environment.GetEnvironmentVariable("ONEC_URL");
         Environment.SetEnvironmentVariable("ONEC_URL", "");
-        try { await Send("POST", "integrations/1c/sync", status: 502, token: await Token("belov")); }
+        try { await Send("POST", "integrations/1c/sync", status: 200, token: await Token("belov")); }
         finally { Environment.SetEnvironmentVariable("ONEC_URL", old); }
         using var response = await client.GetAsync("/openapi.json");
         var spec = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
@@ -785,6 +785,7 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
     }
 
     private const string PngSample = "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAE0lEQVR4nGOUs4ligAEmOAsvBwAj8AC8M1fq5gAAAABJRU5ErkJggg==";
+    private const string WebpSample = "UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoEAAQAAgA0JaACdLoB+AADsAD+8MQL/yC5YXXI1/8gP+QH/ID/+PIAAAA=";
     private const string JpegSample = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAEAAQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDzWiiivSOA/9k=";
 
     private async Task<JsonNode> UploadPhoto(string orderId, byte[] content, string kind, string fileName, string token,
@@ -809,13 +810,15 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
     public async Task WorkOrderPhotoUpload()
     {
         var png = Convert.FromBase64String(PngSample);
+        var webp = Convert.FromBase64String(WebpSample);
         var jpeg = Convert.FromBase64String(JpegSample);
         var admin = await Token();
         var order = await Create(admin);
         var orderId = order["id"]!.GetValue<string>();
 
-        // В статусе created снимки ещё недоступны.
-        await UploadPhoto(orderId, png, "before", "defect.png", admin, "op-1", 409);
+        // Сжатые WebP принимаются уже при создании заявки.
+        var first = (await UploadPhoto(orderId, webp, "before", "defect.webp", admin, "op-created"))["data"]!;
+        Assert.Equal("image/webp", first["mimeType"]!.GetValue<string>());
 
         await Send("POST", $"work-orders/{orderId}/assign", new { brigadeId = "BR-1" }, token: admin);
         var created = (await UploadPhoto(orderId, png, "before", "defect.png", admin, "op-1"))["data"]!;
@@ -835,16 +838,16 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
         var huge = new byte[5 * 1024 * 1024 + 1];
         png.CopyTo(huge, 0);
         await UploadPhoto(orderId, huge, "before", "huge.png", admin, "op-3", 400);
-        // Фото «после» до начала работ недоступно.
-        await UploadPhoto(orderId, png, "after", "after.png", admin, "op-4", 409);
+        // Фото допускаются на любом этапе заявки.
+        await UploadPhoto(orderId, png, "after", "after.png", admin, "op-4");
 
         await Send("POST", $"work-orders/{orderId}/start", token: admin);
-        var after = (await UploadPhoto(orderId, jpeg, "after", "after.jpg", admin, "op-4"))["data"]!;
+        var after = (await UploadPhoto(orderId, jpeg, "after", "after.jpg", admin, "op-6"))["data"]!;
         Assert.Equal("after", after["kind"]!.GetValue<string>());
         Assert.Equal("image/jpeg", after["mimeType"]!.GetValue<string>());
 
         var photos = (await Send("GET", $"work-orders/{orderId}/photos", token: admin))["data"]!.AsArray();
-        Assert.Equal(2, photos.Count);
+        Assert.Equal(4, photos.Count);
 
         using var fileRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/work-orders/{orderId}/photos/{photoId}/file");
         fileRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", admin);
@@ -991,6 +994,9 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
         await Send("POST", $"work-orders/{id}/complete", new { report = "Работы выполнены членом бригады" }, token: member);
         await Send("POST", $"work-orders/{id}/close", status: 403, token: member);
         await Send("POST", $"work-orders/{id}/close", token: admin);
+        var detail = (await Send("GET", $"work-orders/{id}", token: admin))["data"]!;
+        var accepted = detail["timeline"]!.AsArray().Last(x => x!["status"]!.GetValue<string>() == "closed")!;
+        Assert.Equal("Администратор системы", accepted["changedByName"]!.GetValue<string>());
     }
 
     [Fact]
@@ -1284,7 +1290,7 @@ public sealed class BackendTests(Server server) : IClassFixture<Server>, IAsyncL
             foreach (var (method, _) in item!.AsObject())
                 if (new[] { "get", "post", "put", "delete", "patch" }.Contains(method))
                     Assert.Contains(registered, x => x.Method == method.ToUpperInvariant() && Normalize(x.Path) == Normalize(path[7..]));
-        Assert.Equal(77, registered.Count);
+        Assert.Equal(88, registered.Count);
     }
 
     [Fact]

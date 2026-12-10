@@ -111,13 +111,14 @@ public sealed partial class LoginViewModel : ViewModelBase
         IsRestoring = true;
         try
         {
-            _session.Restore(saved.BaseUrl, saved.Result);
+            var baseUrl = AppSettings.NormalizeBaseUrl(saved.BaseUrl);
+            _session.Restore(baseUrl, saved.Result);
             var user = await _api.GetMeAsync();
-            ApiUrl = saved.BaseUrl;
+            ApiUrl = baseUrl;
             Email = user.Email;
             RememberMe = true;
             RememberUrl = true;
-            _settings.BaseUrl = saved.BaseUrl;
+            _settings.BaseUrl = baseUrl;
             _settings.LastEmail = user.Email;
             StatusMessage = "Сессия восстановлена";
             LoggedIn?.Invoke();

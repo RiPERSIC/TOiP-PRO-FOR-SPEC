@@ -146,7 +146,7 @@ public static class WorkOrders
         api.Map(g, "POST", "/work-orders/{item_id}/photos", async c =>
         {
             c.Require("admin", "master", "brigade_member");
-            var order = await Domain.Order(c, c.Id, true);
+            await Domain.Order(c, c.Id, true);
             if (!c.Http.Request.HasFormContentType)
                 throw new ApiError(400, "Ожидается multipart/form-data");
             var form = await c.Http.Request.ReadFormAsync();
@@ -176,18 +176,13 @@ public static class WorkOrders
                 return PhotoWire(previous);
             }
 
-            var status = order.Str("status");
-            if (kind == "before" && status is not ("assigned" or "in_progress"))
-                throw new ApiError(409, "Фото дефекта недоступно на этом этапе");
-            if (kind == "after" && status is not ("in_progress" or "completed"))
-                throw new ApiError(409, "Сначала начните работу");
-
             var name = Path.GetFileName((file.FileName ?? "photo").Replace('\\', '/'));
             if (name.Length == 0)
                 name = "photo" + suffix;
             name = name[..Math.Min(name.Length, 180)];
             if (!name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) && !name.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
-                && !name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                && !name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
+                && !name.EndsWith(".webp", StringComparison.OrdinalIgnoreCase))
                 name = "photo" + suffix;
 
             var row = await c.Db.Insert("work_order_photos", new Row
@@ -224,6 +219,11 @@ public static class WorkOrders
     };
     private static (string Mime, string Suffix) PhotoFormat(byte[] content)
     {
+        if (IsWebp(content))
+        {
+            ValidateWebp(content);
+            return ("image/webp", ".webp");
+        }
         if (IsPng(content))
         {
             ValidatePng(content);
@@ -234,7 +234,37 @@ public static class WorkOrders
             ValidateJpeg(content);
             return ("image/jpeg", ".jpg");
         }
-        throw new ApiError(400, "Поддерживаются фотографии JPEG и PNG");
+        throw new ApiError(400, "Поддерживаются фотографии WebP, JPEG и PNG");
+    }
+    private static bool IsWebp(byte[] data) => data.Length >= 30 && data.AsSpan(0, 4).SequenceEqual("RIFF"u8)
+        && data.AsSpan(8, 4).SequenceEqual("WEBP"u8);
+    private static void ValidateWebp(byte[] data)
+    {
+        if (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4, 4)) != data.Length - 8)
+            throw new ApiError(400, "Фото WebP повреждено");
+        var chunk = data.AsSpan(12, 4);
+        var length = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(16, 4));
+        if (length > data.Length - 20 || 20L + length + (length & 1) > data.Length)
+            throw new ApiError(400, "Фото WebP повреждено");
+        int width, height;
+        if (chunk.SequenceEqual("VP8 "u8) && length >= 10 && data[23] == 0x9D && data[24] == 0x01 && data[25] == 0x2A)
+        {
+            width = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(26, 2)) & 0x3FFF;
+            height = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(28, 2)) & 0x3FFF;
+        }
+        else if (chunk.SequenceEqual("VP8L"u8) && length >= 5 && data[20] == 0x2F)
+        {
+            var bits = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(21, 4));
+            width = (int)(bits & 0x3FFF) + 1;
+            height = (int)((bits >> 14) & 0x3FFF) + 1;
+        }
+        else if (chunk.SequenceEqual("VP8X"u8) && length >= 10)
+        {
+            width = 1 + data[24] + (data[25] << 8) + (data[26] << 16);
+            height = 1 + data[27] + (data[28] << 8) + (data[29] << 16);
+        }
+        else throw new ApiError(400, "Фото WebP повреждено");
+        CheckDimensions(width, height);
     }
     private static bool IsPng(byte[] data) =>
         data.Length > 8 && data[0] == 0x89 && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47
@@ -363,14 +393,14 @@ public static class WorkOrders
     {
         var w = await Domain.Order(c, c.Id);
         var e = await Domain.Equipment(c, w.Str("equipment_id"));
-        var timeline = await c.Db.Query("SELECT id,new_data->>'status' status,actor_id,created_at FROM audit_log WHERE entity='work_orders' AND entity_id=$1 AND new_data->>'status' IS DISTINCT FROM old_data->>'status' ORDER BY id", c.Id);
+        var timeline = await c.Db.Query("SELECT a.id,a.new_data->>'status' status,a.actor_id,u.full_name actor_name,a.created_at FROM audit_log a LEFT JOIN users u ON u.id=a.actor_id WHERE a.entity='work_orders' AND a.entity_id=$1 AND a.new_data->>'status' IS DISTINCT FROM a.old_data->>'status' ORDER BY a.id", c.Id);
         var materials = await c.Db.Query("SELECT u.*,m.name material_name,m.unit FROM material_usages u JOIN materials m ON m.id=u.material_id WHERE u.work_order_id=$1 ORDER BY u.created_at", c.Id);
         var brigade = await c.Db.One("SELECT * FROM brigades WHERE id=$1", w["brigade_id"]);
         var creator = await c.Db.One("SELECT id,full_name,position FROM users WHERE id=$1", w["created_by"]);
         return new
         {
             workOrder = await Domain.OrderWire(c, c.Id),
-            timeline = timeline.Select(x => new { id = x["id"]!.ToString(), workOrderId = c.Id, status = Wire.State(x.Str("status")), changedById = x["actor_id"], changedAt = x["created_at"] }),
+            timeline = timeline.Select(x => new { id = x["id"]!.ToString(), workOrderId = c.Id, status = Wire.State(x.Str("status")), changedById = x["actor_id"], changedByName = x["actor_name"], changedAt = x["created_at"] }),
             materials = materials.Select(x => Wire.Of(x, "usage")),
             equipment = Wire.Of(e, "equipment"),
             brigade = brigade is null ? null : Wire.Of(brigade),

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ConfigDumpInfo xmlns="http://v8.1c.ru/8.3/xcf/dumpinfo" xmlns:xen="http://v8.1c.ru/8.3/xcf/enums" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" format="Hierarchical" version="2.20">
+	<ConfigVersions>
+		<Metadata name="Configuration.TOIRHosted" id="90aba2e9-399a-4f74-a4d1-0f9d39f7cc16" configVersion="4858ae5efb2bb8658160eab4eb11dcc646bb2658"/>
+		<Metadata name="DataProcessor.TOIR_Integration" id="29cb7390-dc92-4de5-97d0-c1c069b9baab" configVersion="8521c3059e1548aea535a4b3bea8721c3b69b373"/>
+		<Metadata name="Language.Русский" id="2e028b1d-f13f-45a3-8684-4d3e15328877" configVersion="c45e7f7e731787b2236a6b1ae85d4efa891f37ec"/>
+		<Metadata name="Role.TOIR_ОсновнаяРоль" id="8c65b35f-5acf-4ee0-bcda-5f2c41796c48" configVersion="e5d7678684ca219addfb3fe688fac8b2151569e1"/>
+	</ConfigVersions>
+</ConfigDumpInfo>

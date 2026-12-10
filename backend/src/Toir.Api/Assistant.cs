@@ -6,7 +6,7 @@ namespace Toir.Api;
 
 public static class Assistant
 {
-    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(45) };
+    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(20) };
 
     public static void Map(Api api, RouteGroupBuilder group) => api.Map(group, "POST", "/assistant", Ask);
 
@@ -38,8 +38,10 @@ public static class Assistant
 
         var key = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
         var model = Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-flash-latest";
+        var fallbackModel = Environment.GetEnvironmentVariable("GEMINI_FALLBACK_MODEL") ?? "gemini-flash-lite-latest";
         if (string.IsNullOrWhiteSpace(key)) throw new ApiError(503, "Ключ Gemini API ещё не настроен на сервере");
-        if (!System.Text.RegularExpressions.Regex.IsMatch(model, "^[A-Za-z0-9._-]+$"))
+        if (!System.Text.RegularExpressions.Regex.IsMatch(model, "^[A-Za-z0-9._-]+$")
+            || !System.Text.RegularExpressions.Regex.IsMatch(fallbackModel, "^[A-Za-z0-9._-]+$"))
             throw new ApiError(500, "Некорректная модель Gemini");
 
         string context;
@@ -69,14 +71,34 @@ public static class Assistant
             ["generationConfig"] = new JsonObject { ["maxOutputTokens"] = 1600 }
         };
         if (mode == "chat") ((JsonObject)payload["generationConfig"]!)["responseMimeType"] = "application/json";
-        using var request = new HttpRequestMessage(HttpMethod.Post,
-            $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");
-        request.Headers.Add("x-goog-api-key", key);
-        request.Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
         try
         {
+            for (var attempt = 0; ; attempt++)
+            {
+            using var request = new HttpRequestMessage(HttpMethod.Post,
+                $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");
+            request.Headers.Add("x-goog-api-key", key);
+            request.Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json");
             using var response = await Client.SendAsync(request, call.Http.RequestAborted);
-            if (!response.IsSuccessStatusCode) throw new ApiError(502, "Gemini API отклонил запрос или временно недоступен");
+            if (((int)response.StatusCode is 500 or 502 or 503) && attempt < 2)
+            {
+                model = fallbackModel;
+                await Task.Delay(TimeSpan.FromMilliseconds((1 << attempt) * 1000 + Random.Shared.Next(200, 700)), call.Http.RequestAborted);
+                continue;
+            }
+            if (!response.IsSuccessStatusCode)
+            {
+                var status = (int)response.StatusCode;
+                var message = status switch
+                {
+                    400 => "Gemini API отклонил формат запроса",
+                    401 or 403 => "Ключ Gemini API не принят сервером Google",
+                    429 => "Лимит запросов Gemini API исчерпан",
+                    500 or 502 or 503 => "Gemini API временно недоступен",
+                    _ => "Gemini API отклонил запрос"
+                };
+                throw new ApiError(502, message, new { upstreamStatus = status });
+            }
             var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(call.Http.RequestAborted));
             var parts = json?["candidates"]?[0]?["content"]?["parts"] as JsonArray;
             var answer = parts is null ? null : string.Join("\n", parts.Select(p => p?["text"]?.GetValue<string>()).Where(p => !string.IsNullOrWhiteSpace(p))).Trim();
@@ -88,15 +110,26 @@ public static class Assistant
                 catch (JsonException) { chat = null; }
                 if (chat is null) throw new ApiError(502, "Gemini API вернул некорректный ответ чата");
                 var reply = chat.Text("answer", true, 5000)!;
-                var editable = order is not null && order.Str("status") is not ("completed" or "closed" or "cancelled");
+                var editable = order is not null
+                    && order.Str("status") is not ("completed" or "closed" or "cancelled")
+                    && WantsDescriptionEdit(question!);
                 var proposal = editable ? chat.Text("proposedDescription", false, 500) : null;
-                if (proposal?.Length == 0) proposal = null;
+                if (proposal is not null && (proposal.Length == 0 || proposal == order!.Str("description"))) proposal = null;
                 return new { answer = reply, editProposal = proposal is null ? null : new { orderId, description = proposal, expectedDescription = order!.Str("description") } };
             }
             return new { answer = answer.Length > 5000 ? answer[..5000] : answer };
+            }
         }
         catch (HttpRequestException) { throw new ApiError(502, "Нет соединения с ИИ сервисом"); }
         catch (TaskCanceledException) when (!call.Http.RequestAborted.IsCancellationRequested) { throw new ApiError(504, "ИИ сервис не ответил вовремя"); }
         catch (JsonException) { throw new ApiError(502, "Gemini API вернул некорректный ответ"); }
     }
+
+    private static bool WantsDescriptionEdit(string question) =>
+        System.Text.RegularExpressions.Regex.IsMatch(question,
+            @"\b(измени\w*|изменить|редактир\w*|отредактир\w*|исправ\w*|поменя\w*|перепиш\w*|переформулир\w*|обнов\w*|переоформ\w*|сдела\w*)\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+        && System.Text.RegularExpressions.Regex.IsMatch(question,
+            @"\b(описани\w*|заявк\w*|текст\w*)\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 }

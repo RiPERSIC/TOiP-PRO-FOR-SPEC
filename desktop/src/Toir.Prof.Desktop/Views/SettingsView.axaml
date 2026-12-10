@@ -11,10 +11,10 @@
       <Border Classes="card" IsVisible="{Binding CanExchangeOneC}">
         <StackPanel Spacing="10">
           <TextBlock Classes="h2" Text="Обмен с 1С" />
-          <TextBlock Text="Каталог и цены материалов — из 1С; списания по ремонтам — в 1С. Остатки склада не перезаписываются." TextWrapping="Wrap" />
+          <TextBlock Text="1С подключается к размещённому API. Справочники поступают из 1С; принятые ремонты, закупки и трудозатраты передаются через очередь. Обмен выполняется в обработке ТОиР внутри 1С." TextWrapping="Wrap" />
           <TextBlock Text="{Binding OneCStatus}" AutomationProperties.AutomationId="onec_status" TextWrapping="Wrap" />
           <StackPanel Orientation="Horizontal" Spacing="10">
-            <Button Content="Синхронизировать с 1С" Command="{Binding SyncOneCCommand}" Classes="primary small"
+            <Button Content="Запросить обмен с 1С" Command="{Binding SyncOneCCommand}" Classes="primary small"
                     IsEnabled="{Binding IsNotBusy}" AutomationProperties.AutomationId="onec_sync" />
             <Button Content="Обновить журнал 1С" Command="{Binding RefreshOneCCommand}" IsEnabled="{Binding IsNotBusy}" />
           </StackPanel>

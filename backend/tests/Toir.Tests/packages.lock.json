@@ -109,8 +109,8 @@
       },
       "Microsoft.Bcl.Cryptography": {
         "type": "Transitive",
-        "resolved": "10.0.2",
-        "contentHash": "LG9Yll3B5aNpxv0+D47g6LiOiKBIlodhcHdQwcYzo8VeexFLGqx5ymetmA2aBRyo9cCcWsQWrFsdbsr8LvmWDw=="
+        "resolved": "10.0.16",
+        "contentHash": "RwBTKBhOWE9vu8iX9RQPoEooRSaBwGdQMK+fRRjzan21cmjstnitC5d31xmxzdtXnpxXSFVhw1GZFOIo7NTHkA=="
       },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
@@ -551,6 +551,7 @@
           "ClosedXML": "[0.105.1, )",
           "CsvHelper": "[33.1.0, )",
           "Konscious.Security.Cryptography.Argon2": "[1.3.1, )",
+          "Microsoft.Bcl.Cryptography": "[10.0.16, )",
           "Npgsql": "[11.0.0, )",
           "QuestPDF": "[2026.9.2, )",
           "Swashbuckle.AspNetCore.SwaggerUI": "[11.0.1, )",

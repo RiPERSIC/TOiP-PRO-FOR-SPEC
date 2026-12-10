@@ -48,6 +48,7 @@ public sealed class WorkOrderDetailViewModelTests
         await vm.LoadAsync();
 
         Assert.True(vm.CanComplete);
+        Assert.Equal("Ещё не принята", vm.AcceptedByLabel);
         Assert.True(vm.CanAddMaterial);
         Assert.True(vm.CanAwaitParts);
         Assert.False(vm.CanAssign);

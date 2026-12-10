@@ -50,7 +50,7 @@ public sealed partial class SettingsViewModel : PageViewModel
     private async Task ReadOneC()
     {
         var state = await _api.GetOneCStatusAsync();
-        OneCStatus = (state.Configured ? "Подключение настроено" : "Задайте ONEC_URL на сервере") + $" · ожидают отправки: {state.Pending}";
+        OneCStatus = (state.Configured ? "1С подключалась к API" : "Откройте обработку ТОиР в 1С и выполните обмен") + $" · в очереди: {state.Pending}";
         OneCHistory.Clear();
         foreach (var item in state.History) OneCHistory.Add(item);
     }

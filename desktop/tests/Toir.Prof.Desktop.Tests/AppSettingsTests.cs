@@ -8,6 +8,17 @@ namespace Toir.Prof.Desktop.Tests;
 public sealed class AppSettingsTests
 {
     [Fact]
+    public void Render_http_url_uses_https_before_authentication()
+    {
+        Assert.Equal(
+            "https://toip-pro-for-spec.onrender.com/api/v1",
+            AppSettings.NormalizeBaseUrl("http://toip-pro-for-spec.onrender.com/api/v1"));
+        Assert.Equal(
+            "http://127.0.0.1:5188/api/v1",
+            AppSettings.NormalizeBaseUrl("http://127.0.0.1:5188/api/v1"));
+    }
+
+    [Fact]
     public void EnvironmentOverridesSavedUrl()
     {
         var path = Path.Combine(Path.GetTempPath(), "toir-settings-" + Guid.NewGuid().ToString("N") + ".json");

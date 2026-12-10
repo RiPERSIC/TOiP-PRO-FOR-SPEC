@@ -118,6 +118,9 @@ public partial class App : Application
                 main.Show();
                 loginWindow.Close();
                 loginViewModel.Password = "";
+                // Инициализация делает сетевые запросы. Если они завершают сессию,
+                // обработчик выхода должен иметь возможность показать экран входа.
+                _switching = false;
                 await shell.InitializeAsync();
             }
         }

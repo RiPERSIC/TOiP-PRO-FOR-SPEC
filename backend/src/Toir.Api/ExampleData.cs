@@ -10,11 +10,16 @@ public static class ExampleData
         await using var connection = await source.OpenConnectionAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         var db = new Db(connection, transaction);
+        await Add(db);
+        await transaction.CommitAsync();
+    }
+    public static async Task<object> Add(Db db)
+    {
         await db.Query("SELECT pg_advisory_xact_lock(82734196)");
         if (await db.One("SELECT id FROM example_data_batches WHERE id='fleet-v1'") is not null)
         {
             Console.WriteLine("Example fleet-v1 already exists; nothing added.");
-            return;
+            return new { alreadyExists=true, batch="fleet-v1" };
         }
         var admin = await db.One("SELECT id FROM users WHERE role='admin' AND active ORDER BY id LIMIT 1") ?? throw new InvalidOperationException("Run setup first: an active administrator is required.");
         await db.Query("SELECT set_config('app.actor_id',$1,true)", admin.Str("id"));
@@ -81,8 +86,8 @@ public static class ExampleData
         }
         var summary = new { equipment = 30, employees = 12, workshops = 3, brigades = 3, materials = 4, closedRepairs = 60, openRequests = 30, plannedCalendarEntries = 60, completedCalendarEntries = 60 };
         await db.Insert("example_data_batches", new Row { ["id"] = "fleet-v1", ["summary"] = Json.Object(summary) });
-        await transaction.CommitAsync();
         Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(summary));
         Console.WriteLine("Optional example data added. Example employees: example10@example.invalid / Example2027!");
+        return summary;
     }
 }

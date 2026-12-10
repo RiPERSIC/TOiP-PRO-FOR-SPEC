@@ -5,7 +5,7 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F0EDE4"
+    android:background="#F4F7FB"
     android:fillViewport="true"
     tools:context=".MainActivity">
 
@@ -18,17 +18,17 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:fontFamily="serif"
+        android:fontFamily="sans-serif"
         android:text="ТОиР-Проф"
         android:textStyle="bold"
         android:textSize="34sp"
-        android:textColor="#11293B"
+        android:textColor="#172B4D"
         android:layout_marginTop="24dp" />
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Техническое обслуживание и ремонт"
-        android:textColor="#575146"
+        android:textColor="#53657A"
         android:textSize="16sp"
         android:layout_marginTop="8dp"
         android:layout_marginBottom="28dp" />
@@ -38,9 +38,9 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:layout_marginTop="16dp"
-        android:fontFamily="serif"
+        android:fontFamily="sans-serif"
         android:text="@string/auth_login"
-        android:textColor="#191813"
+        android:textColor="#172B4D"
         android:textSize="25sp"
         android:textStyle="bold" />
 
@@ -52,8 +52,8 @@
         android:layout_gravity="center"
         android:layout_marginTop="20dp"
         android:inputType="text"
-        android:textColorHint="#857D6E"
-        android:textColor="#191813"
+        android:textColorHint="#7D8DA1"
+        android:textColor="#172B4D"
         android:hint="@string/auth_login_hint" />
 
     <EditText
@@ -65,8 +65,8 @@
         android:layout_gravity="center"
         android:layout_marginTop="20dp"
         android:inputType="textEmailAddress"
-        android:textColorHint="#857D6E"
-        android:textColor="#191813"
+        android:textColorHint="#7D8DA1"
+        android:textColor="#172B4D"
         android:hint="Электронная почта"/>
 
     <EditText
@@ -79,25 +79,25 @@
         android:ems="10"
         android:hint="@string/auth_password_hint"
         android:inputType="textPassword"
-        android:textColor="#191813"
-        android:textColorHint="#857D6E" />
+        android:textColor="#172B4D"
+        android:textColorHint="#7D8DA1" />
 
     <CheckBox
         android:id="@+id/user_remember"
         android:layout_gravity="center"
         android:layout_width="wrap_content"
         android:layout_height="50dp"
-        android:textColor="#191813"
+        android:textColor="#172B4D"
         android:text="@string/auth_remember" />
 
     <Button
-        android:textColor="#FFFDF7"
+        android:textColor="#FFFFFF"
         android:id="@+id/button_login"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:layout_marginTop="20dp"
-        android:backgroundTint="#1B4A72"
+        android:backgroundTint="#2563EB"
         android:text="@string/auth_sign_in" />
 
     <Button
@@ -107,7 +107,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:text="@string/auth_no_account"
-        android:textColor="#191813" />
+        android:textColor="#172B4D" />
 
     </LinearLayout>
 </ScrollView>

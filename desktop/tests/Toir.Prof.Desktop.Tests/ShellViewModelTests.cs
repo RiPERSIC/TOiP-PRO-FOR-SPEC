@@ -26,13 +26,13 @@ public sealed class ShellViewModelTests
         var (shell, _) = Create();
         shell.NotifyActivity();
 
-        shell.CheckIdle(DateTimeOffset.Now.AddSeconds(5));
+        shell.CheckIdle(DateTimeOffset.Now.AddMinutes(4).AddSeconds(59));
         Assert.False(shell.IsLocked);
 
-        shell.CheckIdle(DateTimeOffset.Now.AddSeconds(16));
+        shell.CheckIdle(DateTimeOffset.Now.AddMinutes(5).AddSeconds(1));
         Assert.True(shell.IsLocked);
         Assert.False(shell.IsProfileMenuOpen);
-        Assert.Equal("Блокировка через 15 секунд бездействия", shell.IdleTimeoutLabel);
+        Assert.Equal("Блокировка через 5 минут бездействия", shell.IdleTimeoutLabel);
     }
 
     [AvaloniaFact]

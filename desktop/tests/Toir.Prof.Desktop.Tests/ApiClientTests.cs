@@ -105,6 +105,26 @@ public sealed class ApiClientTests
     }
 
     [Fact]
+    public async Task Network_failure_during_refresh_preserves_session()
+    {
+        var handler = new StubHandler(
+            _ => Json(HttpStatusCode.Unauthorized, """{"success":false,"data":null,"message":"expired","error_code":"UNAUTHORIZED"}"""),
+            _ => throw new HttpRequestException("connection refused"));
+        var session = new SessionService();
+        session.SetLogin("http://127.0.0.1:18000/api/v1", new LoginResult("access-1", "refresh-1", 3600, TestData.User()));
+        var expired = false;
+        session.SessionExpired += () => expired = true;
+        var api = new ApiClient(new HttpClient(handler), session);
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => api.GetMeAsync());
+
+        Assert.True(error.IsNetworkError);
+        Assert.True(session.IsAuthenticated);
+        Assert.Equal("refresh-1", session.RefreshToken);
+        Assert.False(expired);
+    }
+
+    [Fact]
     public async Task Export_download_is_anonymous_and_accepts_same_origin()
     {
         var handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)

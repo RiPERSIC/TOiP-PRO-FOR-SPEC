@@ -60,10 +60,13 @@ public sealed record WorkOrder(
         : $"{ActualStart.Value.ToLocalTime():dd.MM.yyyy HH:mm} — {(ActualEnd is null ? "в работе" : ActualEnd.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))}";
 }
 
-public sealed record WorkOrderTimeline(string Id, string WorkOrderId, string Status, string? ChangedById, DateTimeOffset ChangedAt)
+public sealed record WorkOrderTimeline(string Id, string WorkOrderId, string Status, string? ChangedById, DateTimeOffset ChangedAt, string? ChangedByName = null)
 {
     [JsonIgnore]
     public string StatusLabel => Labels.Status(Status);
+
+    [JsonIgnore]
+    public string ActorLabel => string.IsNullOrWhiteSpace(ChangedByName) ? "Сотрудник не указан" : ChangedByName;
 }
 
 public sealed record MaterialUsage(

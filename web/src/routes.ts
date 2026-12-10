@@ -21,6 +21,7 @@ export const ROUTES = {
   references: '/references',
   reports: '/reports',
   users: '/users',
+  onec: '/integrations/1c',
 } as const;
 
 export type RouteKey = keyof typeof ROUTES;
@@ -35,7 +36,8 @@ export type SidebarItemId =
   | 'schedule'
   | 'references'
   | 'reports'
-  | 'users';
+  | 'users'
+  | 'onec';
 
 export interface SidebarItem {
   id: SidebarItemId;
@@ -46,6 +48,7 @@ export interface SidebarItem {
 }
 
 export const SIDEBAR_ITEMS: SidebarItem[] = [
+  {id:'onec', label:'Интеграция с 1С', path:ROUTES.onec, icon:IconBook, roles:['admin','engineer']},
   { id: 'dashboard', label: 'Дашборд', path: ROUTES.dashboard, icon: IconDashboard, roles: ALL_ROLES },
   {
     id: 'analytics',

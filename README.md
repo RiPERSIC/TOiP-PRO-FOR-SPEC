@@ -106,6 +106,8 @@ web-check.cmd                REM только браузер: вход, все �
 `exampledata.cmd` не вызывается при обычной установке/запуске и не создаёт дубли.
 Подключения C# API к PostgreSQL работают с **Pooling=false**: соединение открывается
 на время операции и закрывается по завершении.
+Размещённый API и нативная обработка 1С (EPF/CFE): [onec/README.md](onec/README.md).
+Порядок публикации API и веба: [DEPLOY-HOSTED.md](DEPLOY-HOSTED.md).
 Настройка 1С и кнопка в desktop: [docs/ONEC.md](docs/ONEC.md);
 состав примеров: [docs/EXAMPLE-DATA.md](docs/EXAMPLE-DATA.md);
 запуск и покрытие Python: [qa/README.md](qa/README.md).

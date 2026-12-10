@@ -48,7 +48,7 @@
         <TextBlock Classes="muted" Text="Введите адрес сервера и учётные данные" Margin="0,0,0,6" />
 
         <TextBlock Text="Адрес API" FontWeight="SemiBold" FontSize="13" />
-        <TextBox AutomationProperties.AutomationId="login_api" Text="{Binding ApiUrl}" Watermark="http://127.0.0.1:5188/api/v1"
+        <TextBox AutomationProperties.AutomationId="login_api" Text="{Binding ApiUrl}" Watermark="https://toip-pro-for-spec.onrender.com/api/v1"
                  IsEnabled="{Binding IsNotBusy}" />
         <TextBlock Classes="caption" Text="На другом компьютере укажите IP сервера, например http://192.168.1.10:5188/api/v1" />
 

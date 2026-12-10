@@ -392,15 +392,10 @@ public sealed class ApiClient : IApiClient
                     cancellationToken: cancellationToken);
                 _session.UpdateTokens(result);
             }
-            catch (ApiException ex) when (ex.StatusCode != 0)
+            catch (ApiException ex) when (ex.StatusCode == 401)
             {
                 Expire();
                 throw new ApiException(401, "Сессия истекла. Войдите повторно.", ex.ErrorCode, ex.Details);
-            }
-            catch (ApiException)
-            {
-                Expire();
-                throw new ApiException(401, "Сессия истекла. Войдите повторно.", "UNAUTHORIZED");
             }
         }
         finally

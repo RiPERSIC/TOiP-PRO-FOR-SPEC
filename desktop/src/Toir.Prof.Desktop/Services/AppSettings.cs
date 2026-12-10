@@ -6,7 +6,7 @@ namespace Toir.Prof.Desktop.Services;
 
 public sealed class AppSettings
 {
-    public const string DefaultBaseUrl = "http://127.0.0.1:5188/api/v1";
+    public const string DefaultBaseUrl = "https://toip-pro-for-spec.onrender.com/api/v1";
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
@@ -98,6 +98,11 @@ public sealed class AppSettings
             throw new FormatException("Адрес API не должен содержать логин или пароль");
         if (!string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
             throw new FormatException("Адрес API не должен содержать query или fragment");
+        // Render redirects plain HTTP to HTTPS. For POST /auth/login that redirect
+        // may change the method, so use the canonical endpoint before sending.
+        if (uri.Scheme == "http" && uri.IsDefaultPort &&
+            uri.Host.EndsWith(".onrender.com", StringComparison.OrdinalIgnoreCase))
+            return "https://" + text["http://".Length..].TrimEnd('/');
         return text.TrimEnd('/');
     }
 

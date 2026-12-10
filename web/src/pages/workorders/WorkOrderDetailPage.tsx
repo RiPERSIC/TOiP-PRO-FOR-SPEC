@@ -29,6 +29,8 @@ import { formatDate, formatDateTime, formatHours, formatMoney, formatNumber } fr
 import { AssignBrigadeModal } from './components/AssignBrigadeModal';
 import { CompleteWorkOrderModal } from './components/CompleteWorkOrderModal';
 import { WorkOrderTimeline } from './components/WorkOrderTimeline';
+import { WorkOrderPhotos } from './components/WorkOrderPhotos';
+import { OneCProcurementForm } from '../integrations/OneCProcurementForm';
 import { WorkOrderTypeBadge } from './components/WorkOrderTypeBadge';
 import { workshopShortName } from './components/workshops';
 import type {
@@ -118,6 +120,8 @@ export default function WorkOrderDetailPage() {
   }
 
   const { workOrder, timeline, materials, equipment, brigade, createdBy } = detail.data;
+  const acceptedEvent = [...timeline].reverse().find(event => event.status === 'closed');
+  const acceptedBy = acceptedEvent?.changedByName || (acceptedEvent ? authors.get(acceptedEvent.changedById) : undefined);
 
   const isArchive = workOrder.status === 'closed' || workOrder.status === 'canceled';
   const masterInScope =
@@ -297,6 +301,8 @@ export default function WorkOrderDetailPage() {
 
       <div className="wo-detail__grid">
         <div className="stack">
+          {hasRole(['admin','engineer','master']) && !['closed','canceled'].includes(workOrder.status) && <OneCProcurementForm orderId={workOrder.id} />}
+
           <Card title="Описание">
             <p className="wo-text">{workOrder.description}</p>
           </Card>
@@ -341,6 +347,7 @@ export default function WorkOrderDetailPage() {
               authorName={(userId) => authors.get(userId) ?? userId}
             />
           </Card>
+          <WorkOrderPhotos orderId={workOrder.id} />
         </div>
 
         <aside className="stack">
@@ -388,6 +395,10 @@ export default function WorkOrderDetailPage() {
                     <span className="faint">—</span>
                   )}
                 </dd>
+              </div>
+              <div className="wo-info__row">
+                <dt>Принял работу</dt>
+                <dd>{workOrder.status === 'closed' ? acceptedBy || 'Сотрудник не указан' : 'Ещё не принята'}</dd>
               </div>
               <div className="wo-info__row">
                 <dt>Создана</dt>

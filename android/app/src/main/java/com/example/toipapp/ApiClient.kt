@@ -5,10 +5,29 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import java.util.UUID
 
 class ApiException(val status: Int, message: String) : RuntimeException(message)
+
+object ApiEndpoint {
+    const val DEFAULT_URL = "https://toip-pro-for-spec.onrender.com/api/v1"
+
+    fun normalize(input: String): String {
+        val value = input.trim().trimEnd('/')
+        val uri = try { URI(value) } catch (_: Exception) { null }
+        require(uri != null && uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank() &&
+            uri.rawQuery == null && uri.rawFragment == null && uri.rawUserInfo == null) {
+            "Укажите полный адрес API с http:// или https://"
+        }
+        val path = uri.path.trimEnd('/')
+        require(path.isEmpty() || path.endsWith("/api/v1")) {
+            "Укажите адрес API с /api/v1, например $DEFAULT_URL"
+        }
+        return if (path.isEmpty()) "$value/api/v1" else value
+    }
+}
 
 object AppSession {
     internal val guard = Any()
@@ -22,8 +41,7 @@ object AppSession {
 
     fun attach(context: Context) { appContext = context.applicationContext }
     fun login(context: Context, endpoint: String, email: String, password: String): CrewSession {
-        val url = endpoint.trim().trimEnd('/')
-        require(url.startsWith("https://") || url.startsWith("http://")) { "Укажите полный адрес API с http:// или https://" }
+        val url = ApiEndpoint.normalize(endpoint)
         val loginGeneration = synchronized(guard) {
             generation++; current = null; accessToken = ""; refreshToken = ""; baseUrl = url; backgroundRestored = false; generation
         }
@@ -177,7 +195,12 @@ object ApiClient {
     private fun parse(connection: HttpURLConnection): Any {
         val status = connection.responseCode
         val raw = (if (status in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-        val payload = try { JSONObject(raw) } catch (_: Exception) { throw ApiException(status, "Сервер вернул некорректный ответ ($status)") }
+        val payload = try { JSONObject(raw) } catch (_: Exception) {
+            val message = if (status in 200..299)
+                "Получен ответ HTTP $status без JSON API. Укажите адрес API: ${ApiEndpoint.DEFAULT_URL}, а не адрес сайта."
+            else "Сервер вернул некорректный ответ ($status)"
+            throw ApiException(status, message)
+        }
         if (status !in 200..299 || !payload.optBoolean("success")) throw ApiException(status, payload.optString("message", "Ошибка сервера ($status)"))
         return payload.opt("data") ?: JSONObject.NULL
     }

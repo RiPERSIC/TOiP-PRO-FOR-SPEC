@@ -8,3 +8,4 @@ BASE_URL = os.getenv(
 EMAIL = os.getenv("TOIR_EMAIL", "admin@toir-prof.ru")
 PASSWORD = os.getenv("TOIR_PASSWORD", "toir2027")
 HEADLESS = os.getenv("TOIR_HEADED", "").strip().lower() not in {"1", "true", "yes"}
+SLOWMO = int(os.getenv("TOIR_SLOWMO", "0") or "0")

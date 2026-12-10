@@ -28,50 +28,66 @@ Python-тесты на Playwright: открывают сайт в настоящ
 Нужен Python 3.10+ и любой браузер: Microsoft Edge, Google Chrome или
 встроенный Chromium Playwright.
 
-Windows (cmd):
+Самый простой путь — без venv, поставить два пакета в обычный Python:
+
+```cmd
+python -m pip install -r test\web\requirements.txt
+```
+
+Если Edge или Chrome уже установлены, больше ничего не нужно: тесты сами
+запустят Edge, затем Chrome, затем встроенный браузер. Если браузеров нет:
+
+```cmd
+python -m playwright install chromium
+```
+
+Если pip ругается на права, добавьте `--user`:
+
+```cmd
+python -m pip install --user -r test\web\requirements.txt
+```
+
+Отдельный venv нужен только для изоляции от других проектов (не обязательно):
 
 ```cmd
 python -m venv test\web\.venv
 test\web\.venv\Scripts\python -m pip install -r test\web\requirements.txt
-test\web\.venv\Scripts\python -m playwright install chromium
+test\web\.venv\Scripts\python test\web\run.py
 ```
-
-Linux / macOS:
-
-```bash
-python3 -m venv test/web/.venv
-test/web/.venv/bin/python -m pip install -r test/web/requirements.txt
-test/web/.venv/bin/python -m playwright install chromium
-```
-
-Если Edge или Chrome уже установлены, скачивать Chromium не обязательно:
-тесты сами попробуют Edge, затем Chrome, затем встроенный браузер.
 
 ## Запуск
 
-Windows:
+Обычный прогон без окна браузера:
 
 ```cmd
-test\web\.venv\Scripts\python test\web\run.py
+python test\web\run.py
 ```
+
+**С видимым окном браузера** — видно, как тесты открывают сайт и кликают:
+
+```cmd
+python test\web\run.py --headed
+```
+
+Если хотите рассмотреть каждый клик, добавьте замедление (в миллисекундах):
+
+```cmd
+python test\web\run.py --headed --slowmo 500
+```
+
+Окно откроется само (Edge или Chrome), тесты пройдут по всем 10 сценариям и
+закроют его в конце. Без `--slowmo` шаги выполняются быстро.
 
 Linux / macOS:
 
 ```bash
-test/web/.venv/bin/python test/web/run.py
-```
-
-С окном браузера (видно, как тесты кликают):
-
-```cmd
-set TOIR_HEADED=1
-test\web\.venv\Scripts\python test\web\run.py
+python3 test/web/run.py --headed --slowmo 500
 ```
 
 Можно запускать и через pytest напрямую:
 
 ```cmd
-test\web\.venv\Scripts\python -m pytest test\web -s -v
+python -m pytest test\web -s -v
 ```
 
 Итог печатается в конце: сколько проверок прошло, сколько упало. При падении
@@ -84,13 +100,14 @@ test\web\.venv\Scripts\python -m pytest test\web -s -v
 | `TOIR_WEB_URL` | `https://toip-pro-for-spec-web.onrender.com` | адрес сайта |
 | `TOIR_EMAIL` | `admin@toir-prof.ru` | логин администратора |
 | `TOIR_PASSWORD` | `toir2027` | пароль |
-| `TOIR_HEADED` | пусто | `1` — показать окно браузера |
+| `TOIR_HEADED` | пусто | `1` — показать окно браузера (то же, что `--headed`) |
+| `TOIR_SLOWMO` | `0` | задержка между действиями в мс (то же, что `--slowmo 500`) |
 
 Пример для другого стенда:
 
 ```cmd
 set TOIR_WEB_URL=http://localhost:5173
-test\web\.venv\Scripts\python test\web\run.py
+python test\web\run.py --headed
 ```
 
 ## Особенности стенда

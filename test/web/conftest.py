@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import sync_playwright
 
-from settings import BASE_URL, EMAIL, PASSWORD, HEADLESS
+from settings import BASE_URL, EMAIL, PASSWORD, HEADLESS, SLOWMO
 
 # Лимит API — 100 запросов в минуту на пользователя. Держимся ниже, чтобы
 # длинный прогон не упирался в 429 и не ждал ответа впустую.
@@ -59,6 +59,8 @@ def pytest_configure(config):
     print("ТОиР-Проф · браузерные проверки веб-интерфейса")
     print("Сайт:", BASE_URL)
     print("Режим:", "без окна (headless)" if HEADLESS else "с окном браузера")
+    if SLOWMO:
+        print("Замедление действий:", f"{SLOWMO} мс")
     print("=" * 72 + "\n", flush=True)
 
 
@@ -130,7 +132,9 @@ def browser(pw):
         {},
     ):
         try:
-            instance = pw.chromium.launch(headless=HEADLESS, **options)
+            instance = pw.chromium.launch(
+                headless=HEADLESS, slow_mo=SLOWMO, **options
+            )
             chosen = options.get("channel", "встроенный chromium")
             break
         except Exception as exc:  # noqa: BLE001 - нужен перебор вариантов

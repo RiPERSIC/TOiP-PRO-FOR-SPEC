@@ -1,6 +1,6 @@
 """Навигация по всем разделам бокового меню."""
 
-from ui import goto, h1_text, nav, wait_h1, wait_path
+from ui import goto, h1_text, nav, pause, wait_h1, wait_path
 
 SECTIONS = [
     ("Дашборд", "/", "Дашборд руководителя"),
@@ -14,7 +14,7 @@ SECTIONS = [
 ]
 
 
-def test_all_menu_sections(page, guard, console_errors):
+def test_all_menu_sections(page, guard, logs):
     goto(page, "/")
     wait_h1(page, "Дашборд руководителя")
 
@@ -22,11 +22,18 @@ def test_all_menu_sections(page, guard, console_errors):
         guard.wait_if_needed()
         print(f"{index}. Клик по меню «{label}»", flush=True)
         nav(page, label)
-        wait_path(page, path)
+        wait_path(page, path, 30_000)
         wait_h1(page, heading)
-        page.wait_for_timeout(700)
+        pause(700)
         print(f"   OK: {h1_text(page)} ({path})", flush=True)
 
-    crashes = [item for item in console_errors if item.startswith("pageerror:")]
-    print(f"Ошибок JS: {len(crashes)}; сообщений консоли: {len(console_errors)}", flush=True)
-    assert not crashes, "В браузере произошли необработанные ошибки:\n" + "\n".join(crashes)
+    crashes = logs.js_errors()
+    print(
+        f"Ошибок JS: {len(crashes)}; сообщений консоли: {len(logs.items)}",
+        flush=True,
+    )
+    for message in logs.items[:5]:
+        print(f"   {message}", flush=True)
+    assert not crashes, "В браузере произошли необработанные ошибки:\n" + "\n".join(
+        crashes
+    )

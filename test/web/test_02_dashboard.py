@@ -1,6 +1,16 @@
 """Дашборд: KPI, карточки и переходы по клику."""
 
-from ui import goto, h1_text, nav, wait_h1, wait_path
+from ui import (
+    click_card,
+    goto,
+    h1_text,
+    nav,
+    pause,
+    texts,
+    wait_count,
+    wait_h1,
+    wait_path,
+)
 
 EXPECTED_KPI = {
     "Активные заявки",
@@ -22,26 +32,24 @@ EXPECTED_CARDS = {
 
 def test_dashboard_kpi_and_clicks(page):
     goto(page, "/")
-    page.wait_for_function(
-        "() => document.querySelectorAll('.ui-kpi').length === 6", timeout=90_000
-    )
-    page.wait_for_timeout(500)
+    wait_count(page, ".ui-kpi", 6, 90_000)
+    pause(500)
 
-    titles = [text.strip() for text in page.locator(".ui-kpi__title").all_inner_texts()]
-    values = [text.strip() for text in page.locator(".ui-kpi__value").all_inner_texts()]
+    titles = texts(page, ".ui-kpi__title")
+    values = texts(page, ".ui-kpi__value")
     print("1. KPI на экране:", flush=True)
     for title, value in zip(titles, values):
         print(f"   • {title}: {value}", flush=True)
     assert set(titles) == EXPECTED_KPI, f"Неожиданный набор KPI: {titles}"
 
-    cards = [text.strip() for text in page.locator(".ui-card__title").all_inner_texts()]
+    cards = texts(page, ".ui-card__title")
     print("2. Карточки дашборда:", ", ".join(cards), flush=True)
     missing = EXPECTED_CARDS - set(cards)
     assert not missing, f"На дашборде нет карточек: {missing}"
 
     print("3. Кликаю KPI «Активные заявки»", flush=True)
-    page.locator(".ui-kpi", has_text="Активные заявки").click()
-    wait_path(page, "/work-orders")
+    click_card(page, "ui-kpi", "Активные заявки")
+    wait_path(page, "/work-orders", 30_000)
     wait_h1(page, "Заявки")
     print("   Открылся раздел «Заявки»", flush=True)
 
@@ -49,8 +57,8 @@ def test_dashboard_kpi_and_clicks(page):
     wait_h1(page, "Дашборд руководителя")
 
     print("4. Кликаю KPI «Всего оборудования»", flush=True)
-    page.locator(".ui-kpi", has_text="Всего оборудования").click()
-    wait_path(page, "/equipment")
+    click_card(page, "ui-kpi", "Всего оборудования")
+    wait_path(page, "/equipment", 30_000)
     wait_h1(page, "Оборудование")
     print("   Открылся раздел «Оборудование»", flush=True)
 

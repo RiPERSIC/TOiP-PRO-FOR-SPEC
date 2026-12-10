@@ -1,27 +1,46 @@
 """Отчёты: построение предпросмотра по кнопке и проверка таблицы."""
 
-from ui import goto, wait_h1
+from selenium.webdriver.common.by import By
+
+from ui import (
+    click_button,
+    find,
+    find_all,
+    goto,
+    text,
+    texts,
+    wait,
+    wait_css,
+    wait_h1,
+)
+
+
+def _report_has_rows(driver) -> bool:
+    for row in driver.find_elements(
+        By.CSS_SELECTOR, ".page-reports__table tbody tr"
+    ):
+        if (row.text or "").strip() and not row.find_elements(
+            By.CSS_SELECTOR, ".page-reports__table-empty"
+        ):
+            return True
+    return False
 
 
 def test_reports_preview(page):
     goto(page, "/reports")
     wait_h1(page, "Отчёты")
-    page.wait_for_selector("#report-type", timeout=60_000)
+    wait_css(page, "#report-type", 60_000)
 
     print("1. Нажимаю «Сформировать» с параметрами по умолчанию", flush=True)
-    page.get_by_role("button", name="Сформировать", exact=True).click()
+    click_button(page, "Сформировать")
 
-    page.wait_for_selector(".page-reports__toolbar-title", timeout=90_000)
-    page.wait_for_function(
-        "() => [...document.querySelectorAll('.page-reports__table tbody tr')]"
-        ".some((row) => row.innerText.trim() && !row.querySelector('.page-reports__table-empty'))",
-        timeout=60_000,
-    )
+    wait_css(page, ".page-reports__toolbar-title", 90_000)
+    wait(page, _report_has_rows, 60_000)
 
-    title = page.locator(".page-reports__toolbar-title").inner_text().strip()
-    rows = page.locator(".page-reports__table tbody tr")
-    filled = [row for row in rows.all() if row.inner_text().strip()]
-    headers = [text.strip() for text in page.locator(".page-reports__table thead th").all_inner_texts()]
+    title = text(find(page, ".page-reports__toolbar-title"))
+    rows = find_all(page, ".page-reports__table tbody tr")
+    filled = [row for row in rows if text(row)]
+    headers = texts(page, ".page-reports__table thead th")
     print(f"2. Открылся «{title}»", flush=True)
     print(f"   Колонки: {', '.join(headers[:8])}", flush=True)
     print(f"   Строк с данными: {len(filled)}", flush=True)

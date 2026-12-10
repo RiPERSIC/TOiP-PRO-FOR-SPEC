@@ -1,8 +1,29 @@
 """Оборудование: поиск по таблице и переход в карточку кликом по строке."""
 
-from ui import data_rows, first_row_text, goto, h1_text, wait_rows
+from selenium.webdriver.common.by import By
+
+from ui import (
+    click,
+    click_tab,
+    data_rows,
+    fill,
+    find,
+    first_row_text,
+    goto,
+    h1_text,
+    pause,
+    text,
+    wait,
+    wait_path_prefix,
+    wait_rows,
+)
 
 SEARCH = 'input[placeholder="Номер, название, модель"]'
+
+
+def _one_search_row(driver) -> bool:
+    rows = data_rows(driver)
+    return len(rows) == 1 and "EQ-002" in text(rows[0])
 
 
 def test_equipment_search_and_card(page):
@@ -11,47 +32,42 @@ def test_equipment_search_and_card(page):
     print(f"1. Загружено оборудования: {len(data_rows(page))}", flush=True)
 
     print("2. Ввожу в поиск «EQ-002»", flush=True)
-    page.fill(SEARCH, "EQ-002")
-    page.wait_for_function(
-        "() => {"
-        "  const rows = [...document.querySelectorAll('.ui-datatable__table tbody tr')]"
-        "    .filter((row) => row.innerText.trim().length > 3);"
-        "  return rows.length === 1 && rows[0].innerText.includes('EQ-002');"
-        "}",
-        timeout=30_000,
-    )
+    fill(find(page, SEARCH), "EQ-002")
+    wait(page, _one_search_row, 30_000)
     filtered = first_row_text(page)
     print(f"   Найдена строка: {filtered.splitlines()[0]}", flush=True)
     assert "Вертикально-фрезерный станок" in filtered
 
     print("3. Очищаю поиск и открываю первую карточку", flush=True)
-    page.fill(SEARCH, "")
+    fill(find(page, SEARCH), "")
     wait_rows(page, minimum=10)
     first = data_rows(page)[0]
-    text = first.inner_text()
-    assert "EQ-001" in text, f"Ожидалась строка EQ-001, получено: {text[:120]}"
-    first.click()
+    row_text = text(first)
+    assert "EQ-001" in row_text, f"Ожидалась строка EQ-001, получено: {row_text[:120]}"
+    click(first)
 
-    page.wait_for_function(
-        "() => location.pathname.startsWith('/equipment/')", timeout=30_000
+    wait_path_prefix(page, "/equipment/", 30_000)
+    wait(
+        page,
+        lambda current: "Токарно-винторезный станок" in h1_text(current),
+        60_000,
     )
-    page.wait_for_function(
-        "() => {"
-        "  const h = document.querySelector('h1');"
-        "  return h && h.innerText.trim() !== 'Оборудование';"
-        "}",
-        timeout=60_000,
-    )
-    page.wait_for_timeout(800)
+    pause(800)
     heading = h1_text(page)
     print(f"   Карточка открыта: {heading}", flush=True)
     assert "Токарно-винторезный станок" in heading
-    assert "EQ-001" in page.locator("body").inner_text()
+    assert "EQ-001" in text(find(page, "body"))
 
     print("4. Кликаю вкладку «История заявок»", flush=True)
-    page.get_by_role("tab", name="История заявок").click()
-    page.wait_for_timeout(1200)
+    click_tab(page, "История заявок")
+    pause(1200)
     rows = data_rows(page)
-    empty = page.get_by_text("История заявок пуста", exact=False).count()
-    print(f"   Строк истории: {len(rows)}, пустое состояние: {'да' if empty else 'нет'}", flush=True)
+    empty = page.find_elements(
+        By.XPATH, "//*[contains(text(), 'История заявок пуста')]"
+    )
+    print(
+        f"   Строк истории: {len(rows)}, "
+        f"пустое состояние: {'да' if empty else 'нет'}",
+        flush=True,
+    )
     assert rows or empty, "Вкладка истории заявок ничего не показала"

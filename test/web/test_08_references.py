@@ -1,11 +1,24 @@
 """Справочники: переключение вкладок, таблицы и карточки бригад."""
 
-from ui import data_rows, first_row_text, goto, wait_h1, wait_rows
+from selenium.webdriver.common.by import By
+
+from ui import (
+    click_tab,
+    data_rows,
+    find_all,
+    first_row_text,
+    goto,
+    pause,
+    texts,
+    wait_css,
+    wait_h1,
+    wait_rows,
+)
 
 
 def _open_table_tab(page, label: str) -> None:
-    page.get_by_role("tab", name=label).click()
-    page.wait_for_timeout(700)
+    click_tab(page, label)
+    pause(700)
     wait_rows(page, minimum=1)
 
 
@@ -22,13 +35,13 @@ def test_references_tabs(page):
     print(f"   Первый материал: {first_row_text(page).splitlines()[0]}", flush=True)
 
     print("3. Переключаюсь на вкладку «Бригады»", flush=True)
-    page.get_by_role("tab", name="Бригады").click()
-    page.wait_for_selector(".ref-brigade", timeout=60_000)
-    page.wait_for_timeout(700)
-    cards = page.locator(".ref-brigade")
-    count = cards.count()
-    names = [text.strip() for text in page.locator(".ref-brigade .ui-card__title").all_inner_texts()]
-    print(f"   Карточек бригад: {count} ({', '.join(names)})", flush=True)
-    assert count == 3, f"Ожидалось 3 бригады, найдено {count}"
-    assert page.get_by_role("tab", name="Бригады").get_attribute("aria-selected") == "true"
+    click_tab(page, "Бригады")
+    wait_css(page, ".ref-brigade", 60_000)
+    pause(700)
+    cards = find_all(page, ".ref-brigade")
+    names = texts(page, ".ref-brigade .ui-card__title")
+    print(f"   Карточек бригад: {len(cards)} ({', '.join(names)})", flush=True)
+    assert len(cards) == 3, f"Ожидалось 3 бригады, найдено {len(cards)}"
+    tab = page.find_element(By.XPATH, "//*[@role='tab' and normalize-space(.)='Бригады']")
+    assert tab.get_attribute("aria-selected") == "true"
     print("   Вкладка «Бригады» активна, карточки отрисованы", flush=True)

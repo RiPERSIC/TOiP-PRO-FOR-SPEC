@@ -9,4 +9,9 @@ EMAIL = os.getenv("TOIR_EMAIL", "admin@toir-prof.ru")
 PASSWORD = os.getenv("TOIR_PASSWORD", "toir2027")
 HEADLESS = os.getenv("TOIR_HEADED", "").strip().lower() not in {"1", "true", "yes"}
 SLOWMO = int(os.getenv("TOIR_SLOWMO", "0") or "0")
-CDP_URL = os.getenv("TOIR_CDP_URL", "").strip()
+
+# auto — сначала Edge, затем Chrome; можно зафиксировать edge или chrome.
+BROWSER = os.getenv("TOIR_BROWSER", "auto").strip().lower()
+
+# Если задан адрес отладки, Selenium подключается к уже открытому браузеру.
+DEBUGGER_ADDRESS = os.getenv("TOIR_DEBUGGER_ADDRESS", "").strip()
